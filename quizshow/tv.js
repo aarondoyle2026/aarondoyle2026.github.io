@@ -80,17 +80,53 @@
   function charSound(ch) { var c = QS.BYID[ch]; if (c && CSND[c.sound]) { CSND[c.sound](); } }
 
   /* ---------- Dessie ---------- */
-  var VOICE = null, typeI = null, talkT = null, moodT = null;
+  var VOICE = null, typeI = null, talkT = null, moodT = null, BADV = {}, LIVEU = [], sayT = null, UNLOCKED = false;
+  /* Local (on-device) voices are far more reliable than Google's online ones, which drop lines at random. */
   function pickVoice() {
     if (!("speechSynthesis" in window)) { return; }
-    var v = window.speechSynthesis.getVoices(), best = null, i;
-    for (i = 0; i < v.length; i++) { if (/en-IE/i.test(v[i].lang)) { best = v[i]; break; } }
-    if (!best) { for (i = 0; i < v.length; i++) { if (/Google UK English Male|UK English Male|Daniel|Arthur|Oliver/i.test(v[i].name)) { best = v[i]; break; } } }
-    if (!best) { for (i = 0; i < v.length; i++) { if (/en-GB/i.test(v[i].lang)) { best = v[i]; break; } } }
-    if (!best) { for (i = 0; i < v.length; i++) { if (/^en/i.test(v[i].lang)) { best = v[i]; break; } } }
-    VOICE = best;
+    var v = window.speechSynthesis.getVoices(), i, tests = [
+      function (x) { return x.localService && /en-IE/i.test(x.lang); },
+      function (x) { return x.localService && /en-GB/i.test(x.lang) && /George|Ryan|Thomas|Daniel|Arthur|Oliver|Male/i.test(x.name); },
+      function (x) { return x.localService && /en-GB/i.test(x.lang); },
+      function (x) { return x.localService && /^en/i.test(x.lang); },
+      function (x) { return /en-IE/i.test(x.lang); },
+      function (x) { return /UK English Male/i.test(x.name); },
+      function (x) { return /en-GB/i.test(x.lang); },
+      function (x) { return /^en/i.test(x.lang); }
+    ], t;
+    for (t = 0; t < tests.length; t++) { for (i = 0; i < v.length; i++) { if (!BADV[v[i].name] && tests[t](v[i])) { VOICE = v[i]; return; } } }
+    VOICE = null;
   }
   if ("speechSynthesis" in window) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; }
+  /* Browsers only allow sound after a click or key press, so unlock both on the first one. */
+  function unlock() {
+    var a = ac(); if (a && a.state !== "running") { try { a.resume(); } catch (e) {} }
+    if (a) { try { var bs = a.createBufferSource(); bs.buffer = a.createBuffer(1, 1, 22050); bs.connect(a.destination); bs.start(0); } catch (e) {} }
+    if (!UNLOCKED && "speechSynthesis" in window) { UNLOCKED = true; try { var w = new SpeechSynthesisUtterance(" "); w.volume = 0; window.speechSynthesis.speak(w); } catch (e) {} }
+    soundHint();
+  }
+  function soundHint() { var h = $("sndHint"); if (h) { h.classList.toggle("hidden", !!(AC && AC.state === "running")); } }
+  document.addEventListener("pointerdown", unlock, true); document.addEventListener("keydown", unlock, true); document.addEventListener("touchstart", unlock, true);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (AC && AC.state !== "running") { try { AC.resume(); } catch (e) {} } if (window.speechSynthesis) { window.speechSynthesis.resume(); } } });
+  /* Chrome can get stuck in a paused state; nudge it while speaking. */
+  setInterval(function () { var ss = window.speechSynthesis; if (ss && ss.speaking && !ss.paused && VOICE && !VOICE.localService) { ss.pause(); ss.resume(); } else if (ss && ss.paused) { ss.resume(); } soundHint(); }, 9000);
+  function speak(text, tries) {
+    var ss = window.speechSynthesis;
+    try { ss.cancel(); } catch (e) {}
+    clearTimeout(sayT);
+    sayT = setTimeout(function () {
+      var u = new SpeechSynthesisUtterance(text), started = false, used = VOICE;
+      if (used) { u.voice = used; u.lang = used.lang; } else { u.lang = "en-GB"; }
+      u.rate = 1.05; u.pitch = 1.05; u.volume = LVL[OPT.voice];
+      u.onstart = function () { started = true; };
+      u.onend = function () { clearTimeout(talkT); talking(false); LIVEU.shift(); };
+      u.onerror = function (e) { if (!started && e && e.error !== "interrupted" && e.error !== "canceled" && tries < 1) { if (used) { BADV[used.name] = 1; pickVoice(); } speak(text, tries + 1); } };
+      LIVEU.push(u); if (LIVEU.length > 4) { LIVEU.shift(); }
+      try { if (ss.paused) { ss.resume(); } ss.speak(u); } catch (e) {}
+      /* If nothing has started after 2.5s, that voice is misbehaving: drop it and try once more. */
+      setTimeout(function () { if (!started && tries < 1 && S.msg === text) { if (used) { BADV[used.name] = 1; pickVoice(); } speak(text, tries + 1); } }, 2500);
+    }, 80);
+  }
   function hostEl() { return $("host").firstChild; }
   function mood(m) {
     var h = hostEl(); if (!h) { return; }
@@ -106,16 +142,9 @@
     talking(true); clearTimeout(talkT);
     var fallback = Math.max(1200, text.length * 62);
     if (OPT.voice && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-        var u = new SpeechSynthesisUtterance(text.replace(/\bye\b/gi, "yeh"));
-        if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; }
-        u.rate = 1.05; u.pitch = 1.05; u.volume = LVL[OPT.voice];
-        u.onend = function () { clearTimeout(talkT); talking(false); };
-        setTimeout(function () { window.speechSynthesis.speak(u); }, 60);
-        talkT = setTimeout(function () { talking(false); }, fallback + 2500);
-        return;
-      } catch (e) {}
+      speak(text.replace(/\bye\b/gi, "yeh"), 0);
+      talkT = setTimeout(function () { talking(false); }, fallback + 2500);
+      return;
     }
     talkT = setTimeout(function () { talking(false); }, fallback);
   }
