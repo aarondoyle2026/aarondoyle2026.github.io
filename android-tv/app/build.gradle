@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+android {
+    namespace 'ie.hitthebuzzer.tv'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ie.hitthebuzzer.tv'
+        minSdk 21
+        targetSdk 34
+        versionCode runNo
+        versionName "1.0." + runNo
+    }
+    signingConfigs {
+        rel { storeFile file('../buzzer.jks'); storePassword 'buzzer-tv-2026'; keyAlias 'buzzer'; keyPassword 'buzzer-tv-2026' }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.rel } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

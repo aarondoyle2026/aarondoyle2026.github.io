@@ -127,6 +127,8 @@
       setTimeout(function () { if (!started && tries < 1 && S.msg === text) { if (used) { BADV[used.name] = 1; pickVoice(); } speak(text, tries + 1); } }, 2500);
     }, 80);
   }
+  window.__ttsDone = function () { clearTimeout(talkT); talking(false); };
+  function stopVoice() { if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
   function hostEl() { return $("host").firstChild; }
   function mood(m) {
     var h = hostEl(); if (!h) { return; }
@@ -141,6 +143,9 @@
     typeI = setInterval(function () { i += 2; t.textContent = text.slice(0, i); if (i >= text.length) { clearInterval(typeI); } }, 28);
     talking(true); clearTimeout(talkT);
     var fallback = Math.max(1200, text.length * 62);
+    if (OPT.voice && window.AndroidTTS) {
+      try { if (window.AndroidTTS.ready()) { window.AndroidTTS.speak(text.replace(/\bye\b/gi, "yeh"), 1.05, 1.0, LVL[OPT.voice]); talkT = setTimeout(function () { talking(false); }, fallback + 2500); return; } } catch (e) {}
+    }
     if (OPT.voice && "speechSynthesis" in window) {
       speak(text.replace(/\bye\b/gi, "yeh"), 0);
       talkT = setTimeout(function () { talking(false); }, fallback + 2500);
@@ -258,7 +263,7 @@
     later(afterTitle, r === "final" ? 11500 : 9500);
   }
   function afterTitle() { var r = rt(); if (PICKROUNDS[r]) { startPick(); } else if (r === "bomb") { startBomb(); } else { startFinal(); } }
-  function skip() { if (nextFn && (S.ph === "title" || S.ph === "board" || S.ph === "intro")) { clearTimeout(T); var f = nextFn; nextFn = null; if (window.speechSynthesis) { window.speechSynthesis.cancel(); } f(); } }
+  function skip() { if (nextFn && (S.ph === "title" || S.ph === "board" || S.ph === "intro")) { clearTimeout(T); var f = nextFn; nextFn = null; stopVoice(); f(); } }
 
   function startPick() {
     var low = null, i, cands = [];
@@ -568,7 +573,7 @@
 
   /* ---------- controls ---------- */
   function setCtl() { $("cVoice").textContent = "Voice: " + LNAME[OPT.voice]; $("cSound").textContent = "Sound: " + LNAME[OPT.sound]; setVol(); QS.store("opts", OPT); }
-  $("cVoice").onclick = function () { OPT.voice = (OPT.voice + 1) % 4; if (!OPT.voice && window.speechSynthesis) { window.speechSynthesis.cancel(); } setCtl(); if (OPT.voice) { say("Can you hear me now? Grand."); } };
+  $("cVoice").onclick = function () { OPT.voice = (OPT.voice + 1) % 4; if (!OPT.voice) { stopVoice(); } setCtl(); if (OPT.voice) { say("Can you hear me now? Grand."); } };
   $("cSound").onclick = function () { OPT.sound = (OPT.sound + 1) % 4; setCtl(); ac(); SFX.right(); };
   $("cFull").onclick = function () { var d = document.documentElement; if (d.requestFullscreen) { d.requestFullscreen(); } else if (d.webkitRequestFullscreen) { d.webkitRequestFullscreen(); } };
   $("cNew").onclick = function () { if (S && S.ph !== "lobby") { toLobby(); } };
