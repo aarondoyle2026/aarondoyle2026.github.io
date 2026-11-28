@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hit the Buzzer!</title>
+<meta name="theme-color" content="#120f2a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#0b0920;overflow:hidden;font-family:"Baloo 2",system-ui,sans-serif;color:#fff}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 0%,#3a2a8a 0%,#16123a 55%,#0b0920 100%)}
+#stage{position:relative;width:1600px;height:900px;transform-origin:center center;flex:none}
+.rays{position:absolute;inset:-400px;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.035) 0 8deg,transparent 8deg 16deg);animation:spin 80s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+#hdr{position:absolute;left:30px;right:30px;top:14px;height:58px;display:flex;align-items:center;gap:20px}
+.logo{font-weight:800;font-size:38px;letter-spacing:.5px;color:#ffd23f;text-shadow:0 4px 0 #c2410c,0 8px 18px rgba(0,0,0,.5);transform:rotate(-2deg);white-space:nowrap}
+.logo b{color:#ff4b6e}
+#rinfo{flex:1;text-align:center;font-size:26px;font-weight:700;color:#cfc8ff}
+#joinmini{font-size:22px;font-weight:700;color:#cfc8ff;background:rgba(255,255,255,.08);padding:4px 16px;border-radius:30px}
+#joinmini b{color:#ffd23f;letter-spacing:3px}
+#bubble{position:absolute;left:30px;top:84px;width:1150px;min-height:76px;background:#fff;color:#1d1a2b;border-radius:26px;padding:12px 26px;box-sizing:border-box;font-size:28px;font-weight:700;line-height:1.2;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+#bubble:after{content:"";position:absolute;right:-30px;top:26px;border:18px solid transparent;border-left:34px solid #fff}
+#bubble.hide{opacity:0}
+#host{position:absolute;right:10px;top:150px;width:400px;height:510px}
+#host .host{width:400px;height:510px}
+#main{position:absolute;left:30px;top:176px;width:1150px;height:462px}
+.card{background:linear-gradient(180deg,#2c2470,#1c1650);border:4px solid #4b3fb0;border-radius:28px;box-shadow:0 10px 0 rgba(0,0,0,.3)}
+#qcard{position:relative;padding:20px 30px 18px;box-sizing:border-box;height:142px;display:flex;flex-direction:column;justify-content:center}
+#qcat{position:absolute;left:28px;top:-18px;background:#ffd23f;color:#1d1a2b;font-weight:800;font-size:22px;padding:2px 16px;border-radius:20px}
+#qnum{position:absolute;right:28px;top:-18px;background:#ff4b6e;font-weight:800;font-size:22px;padding:2px 16px;border-radius:20px}
+#qtext{font-size:38px;font-weight:800;line-height:1.12;text-align:center}
+#tbar{height:12px;border-radius:6px;background:rgba(255,255,255,.12);margin:12px 0 10px;overflow:hidden;position:relative}
+#tfill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#27ae60,#f2c230,#ef4040);width:100%}
+#tsec{position:absolute;right:-4px;top:150px;font-size:30px;font-weight:800;color:#ffd23f}
+.ans{position:relative;height:62px;border-radius:20px;margin-bottom:9px;display:flex;align-items:center;padding:0 18px 0 86px;font-size:31px;font-weight:800;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.3);transition:transform .25s,opacity .3s,filter .3s;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.ans .dot{position:absolute;left:14px;top:8px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.25);border:3px solid rgba(255,255,255,.7)}
+.ans .who{position:absolute;right:10px;top:4px;display:flex;gap:4px}
+.ans .who div{width:56px;height:62px}
+.ans.dim{opacity:.28;filter:grayscale(.6)}
+.ans.right{transform:scale(1.03);box-shadow:0 0 0 6px #fff,0 0 40px rgba(255,255,255,.7)}
+#panel{height:462px;box-sizing:border-box;padding:24px 34px;position:relative;overflow:hidden}
+.big{font-size:64px;font-weight:800;line-height:1;color:#ffd23f;text-shadow:0 5px 0 #c2410c}
+.sub{font-size:30px;font-weight:700;color:#e5e0ff;line-height:1.25}
+#pods{position:absolute;left:30px;right:30px;bottom:14px;height:240px;display:flex;justify-content:center;gap:14px}
+.pod{position:relative;width:180px;height:236px;text-align:center}
+.pod .av{width:134px;height:140px;margin:22px auto 0}
+.pod .base{position:absolute;left:0;right:0;bottom:0;height:80px;border-radius:18px 18px 10px 10px;background:linear-gradient(180deg,var(--pc),rgba(0,0,0,.35));border:3px solid rgba(255,255,255,.35);box-shadow:0 6px 0 rgba(0,0,0,.35)}
+.pod .nm{position:absolute;left:4px;right:4px;bottom:44px;font-size:24px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.pod .sc{position:absolute;left:0;right:0;bottom:6px;font-size:32px;font-weight:800;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.pod .lamp{position:absolute;right:10px;top:84px;width:30px;height:30px;border-radius:50%;background:#2a2550;border:3px solid #fff;opacity:0;transition:opacity .2s}
+.pod.lit .lamp{opacity:1;background:var(--pc);box-shadow:0 0 18px var(--pc)}
+.pod .res{position:absolute;left:0;right:0;top:-8px;z-index:2;font-size:30px;font-weight:800;opacity:0;transform:translateY(10px);transition:all .3s}
+.pod .res.show{opacity:1;transform:none}
+.pod .res.ok{color:#5dff9c}.pod .res.no{color:#ff7a8a}
+.pod .crown{position:absolute;left:8px;top:84px;font-size:30px}
+.pod .clock{position:absolute;left:0;right:0;top:-8px;z-index:2;font-size:34px;font-weight:800;color:#ffd23f;text-shadow:0 3px 0 #000}
+.pod.cap .nm:before{content:"\2605 ";color:#ffd23f}
+.pod.gone{opacity:.55}
+.pod.hold .av{animation:hold .5s ease-in-out infinite}@keyframes hold{50%{transform:translateY(-6px) rotate(-3deg)}}
+.pod.new{animation:popin .6s cubic-bezier(.3,1.6,.5,1)}@keyframes popin{from{transform:scale(.2) translateY(60px);opacity:0}}
+#lobby{display:flex;gap:30px;align-items:center;height:100%}
+#qr{background:#fff;padding:14px;border-radius:20px;width:330px;height:330px;flex:none;display:flex;align-items:center;justify-content:center}
+#qr img,#qr canvas{width:330px!important;height:330px!important}
+.code{font-size:104px;font-weight:800;letter-spacing:14px;color:#ffd23f;text-shadow:0 7px 0 #c2410c;line-height:1}
+.url{font-size:30px;color:#fff;font-weight:700;word-break:break-all;max-height:80px;overflow:hidden}
+.lens{display:flex;gap:12px;margin-top:16px}
+.lens button,.btn{font:inherit;font-size:26px;font-weight:800;padding:8px 22px;border-radius:40px;border:3px solid #6b5fd6;background:#231c5c;color:#fff;cursor:pointer}
+.lens button.on{background:#ffd23f;color:#1d1a2b;border-color:#ffd23f}
+.btn.go{background:#ff4b6e;border-color:#ff4b6e;font-size:34px;padding:10px 38px}
+#ctl{position:absolute;right:16px;bottom:-2px;display:flex;gap:8px;opacity:.55;z-index:5}
+#ctl button{font:inherit;font-size:16px;font-weight:700;background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:20px;padding:3px 12px;cursor:pointer}
+.cats{display:flex;gap:22px;margin-top:26px}
+.cat{flex:1;height:200px;border-radius:26px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:38px;font-weight:800;color:#1d1a2b;padding:10px;box-shadow:0 8px 0 rgba(0,0,0,.3);transition:transform .3s,opacity .3s}
+.cat.pick{transform:scale(1.1) rotate(-2deg);box-shadow:0 0 0 8px #fff,0 0 50px #fff}
+.cat.dim{opacity:.25}
+.lb{margin-top:16px}
+.lbr{display:flex;align-items:center;gap:14px;height:54px;margin-bottom:8px}
+.lbr .ix{width:44px;font-size:32px;font-weight:800;color:#ffd23f}
+.lbr .mini{width:52px;height:56px}
+.lbr .bar{height:40px;border-radius:20px;background:var(--pc);min-width:12px;transition:width 1s cubic-bezier(.2,.8,.2,1);box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.lbr .t{font-size:28px;font-weight:800;white-space:nowrap}
+#spud{position:absolute;right:10px;top:176px;width:280px;height:250px}.bombq .ans{margin-right:300px}
+.spudwob{animation:wob .25s ease-in-out infinite;transform-origin:50% 80%}@keyframes wob{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+#boom{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:220px;font-weight:800;color:#ffd23f;text-shadow:0 10px 0 #c2410c;z-index:9;pointer-events:none}
+#boom.on{display:flex;animation:boom 1.4s ease-out forwards}@keyframes boom{0%{transform:scale(.2);opacity:1;background:radial-gradient(circle,#fff 0,#ffb703 30%,rgba(255,80,0,.0) 70%)}60%{transform:scale(1.2)}100%{transform:scale(1.4);opacity:0}}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:24px;height:350px;margin-top:4px}
+.podium .pl{width:220px;text-align:center}
+.podium .blk{border-radius:16px 16px 0 0;background:linear-gradient(180deg,#ffd23f,#c2410c);display:flex;align-items:flex-start;justify-content:center;font-size:56px;font-weight:800;color:#1d1a2b;padding-top:6px}
+.podium .pl .av2{width:130px;height:140px;margin:0 auto 2px}
+.podium .pl .n{font-size:26px;font-weight:800;margin-bottom:6px;white-space:nowrap}
+#conf{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:8}
+#conf i{position:absolute;top:-30px;width:14px;height:22px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(1000px) rotate(720deg)}}
+#start{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:radial-gradient(ellipse at 50% 30%,#3a2a8a,#0b0920 70%);cursor:pointer}
+#start .logo{font-size:120px}
+#start .sub{text-align:center}
+.hidden{display:none!important}
+.pts{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-size:34px;font-weight:800;color:#5dff9c;text-shadow:0 3px 0 #000;animation:rise 1.6s ease-out forwards;z-index:3;white-space:nowrap}
+.pts.neg{color:#ff7a8a}
+@keyframes rise{to{transform:translate(-50%,-60px);opacity:0}}
+.vav{width:140px}.vav .ch{width:140px;height:154px}
+.lbr .mini .ch{width:52px;height:56px}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div class="rays"></div>
+  <div id="hdr"><div class="logo">HIT THE <b>BUZZER!</b></div><div id="rinfo"></div><div id="joinmini" class="hidden">Join: <b id="jcode"></b></div></div>
+  <div id="bubble" class="hide"><span id="btext"></span></div>
+  <div id="host"></div>
+  <div id="main"></div>
+  <div id="pods"></div>
+  <div id="boom">BOOM!</div>
+  <div id="conf"></div>
+  <div id="ctl"><button id="cVoice">Voice: on</button><button id="cSound">Sound: on</button><button id="cFull">Full screen</button><button id="cNew">New game</button></div>
+  <div id="start">
+    <div class="logo">HIT THE <b>BUZZER!</b></div>
+    <div class="sub">The quiz show where your phone is the buzzer.<br>Press <b>OK</b> on the remote, click or tap anywhere to open the studio.</div>
+    <button class="btn go" id="startBtn">Open the studio</button>
+    <button class="btn hidden" id="resumeBtn">Carry on the last game</button>
+  </div>
+</div></div>
+<script src="online-config.js"></script>
+<script src="qs-common.js"></script>
+<script src="lines.js"></script>
+<script src="questions.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
