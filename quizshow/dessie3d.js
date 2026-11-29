@@ -10,15 +10,13 @@
     R.setPixelRatio(K); R.setSize(W, H, false); R.setClearColor(0x000000, 0);
     cv.className = "d3"; box.appendChild(cv); box.classList.add("h3d");
 
-    R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
+    R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.NoToneMapping;
     var scene = new T.Scene(), cam = new T.PerspectiveCamera(25, W / H, 0.1, 100);
     cam.position.set(0, 3.1, 14.6); cam.lookAt(0, 2.95, 0);
     /* studio lighting: soft key, cool fill, coloured rims to lift him off the dark set */
-    scene.add(new T.HemisphereLight(0xfff4e8, 0x2a2350, 0.55));
-    var key = new T.DirectionalLight(0xfff1dc, 1.6); key.position.set(4, 7, 8); scene.add(key);
-    var fill = new T.DirectionalLight(0x9fb8ff, 0.45); fill.position.set(-6, 2, 5); scene.add(fill);
-    var rimA = new T.DirectionalLight(0xff5fc8, 1.3); rimA.position.set(-6, 5, -5); scene.add(rimA);
-    var rimB = new T.DirectionalLight(0x5fd8ff, 1.1); rimB.position.set(6, 4, -5); scene.add(rimB);
+    scene.add(new T.AmbientLight(0xffffff, 0.55));
+    var key = new T.DirectionalLight(0xffffff, 0.75); key.position.set(4, 7, 8); scene.add(key);
+    
     /* a little studio for reflections (shoes, satin, mic) */
     try {
       var es = new T.Scene(), eb = new T.Mesh(new T.BoxGeometry(20, 20, 20), new T.MeshBasicMaterial({ color: 0x1a1640, side: T.BackSide })); es.add(eb);
@@ -27,7 +25,8 @@
       var pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(es, 0.04).texture; pm.dispose();
     } catch (e) { }
 
-    function std(c, rough, metal, o) { var m = new T.MeshStandardMaterial({ color: c, roughness: rough === undefined ? 0.6 : rough, metalness: metal || 0 }); if (o) { for (var k in o) { m[k] = o[k]; } } m.color.convertSRGBToLinear(); if (m.emissive) { m.emissive.convertSRGBToLinear(); } m.envMapIntensity = 0.55; return m; }
+    var gd = new Uint8Array([150, 255]), grad = new T.DataTexture(gd, 2, 1, T.LuminanceFormat); grad.minFilter = grad.magFilter = T.NearestFilter; grad.needsUpdate = true;
+    function std(c, rough, metal, o) { var m = new T.MeshToonMaterial({ color: c, gradientMap: grad }); if (o && o.emissive) { o = { emissive: o.emissive, emissiveIntensity: o.emissiveIntensity }; } else { o = null; } if (o) { for (var k in o) { m[k] = o[k]; } } m.color.convertSRGBToLinear(); if (m.emissive) { m.emissive.convertSRGBToLinear(); } return m; }
     var M = {
       skin: std(0xf0b896, 0.55), hair: std(0x6b2f17, 0.32, 0.05), hair2: std(0x8c4322, 0.3, 0.05),
       jk: std(0x1b2a6b, 0.42, 0.15), satin: std(0x0d0d16, 0.2, 0.1), tr: std(0x12121c, 0.5), shoe: std(0x08080c, 0.12, 0.2),
@@ -35,7 +34,19 @@
       iris: std(0x2f7fb5, 0.25), dark: std(0x0a0a10, 0.2), brow: std(0x6b2f17, 0.5), mic: std(0xc9ced6, 0.25, 1), micH: std(0x1c1c22, 0.3, 0.6),
       cheek: new T.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.18 }), lid: std(0xe8ac88, 0.6)
     };
-    function mesh(geo, mat, x, y, z) { var m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); return m; }
+    var OUT = new T.MeshBasicMaterial({ color: 0x14121e, side: T.BackSide }); OUT.color.convertSRGBToLinear();
+    function mesh(geo, mat, x, y, z, noOut) {
+      var m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0);
+      if (!noOut && mat !== M.cheek) {
+        geo.computeBoundingSphere();
+        if (geo.boundingSphere.radius > 0.04) {
+          var g = geo.clone(), p = g.attributes.position, n = g.attributes.normal, t = 0.03, i;
+          for (i = 0; i < p.count; i++) { p.setXYZ(i, p.getX(i) + n.getX(i) * t, p.getY(i) + n.getY(i) * t, p.getZ(i) + n.getZ(i) * t); }
+          m.add(new T.Mesh(g, OUT));
+        }
+      }
+      return m;
+    }
     function sph(r, mat, x, y, z, sx, sy, sz) { var m = mesh(new T.SphereGeometry(r, 32, 20), mat, x, y, z); m.scale.set(sx || 1, sy || 1, sz || 1); return m; }
     function grp(x, y, z, parent) { var g = new T.Group(); g.position.set(x || 0, y || 0, z || 0); if (parent) { parent.add(g); } return g; }
     /* a tapered rounded tube hanging down from its group's origin */
@@ -113,10 +124,9 @@
     head.add(sph(0.12, M.cheek, -0.36, hc - 0.14, 0.47, 1, 0.65, 0.3)); head.add(sph(0.12, M.cheek, 0.36, hc - 0.14, 0.47, 1, 0.65, 0.3));
     function eye(x, k) {
       var g = grp(x, hc + 0.12, 0.47, head); g.scale.setScalar(k);
-      g.add(sph(0.13, M.white, 0, 0, 0, 1, 1.05, 0.62));
-      g.add(sph(0.075, M.iris, 0.01, -0.01, 0.065, 1, 1, 0.4)); g.add(sph(0.038, M.dark, 0.01, -0.01, 0.088, 1, 1, 0.4));
-      g.add(sph(0.018, new T.MeshBasicMaterial({ color: 0xffffff }), 0.04, 0.03, 0.095));
-      var lid = mesh(new T.SphereGeometry(0.138, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.4), M.lid, 0, 0, 0); lid.scale.set(1, 1.05, 0.66); lid.rotation.x = 0.25; g.add(lid);
+      g.add(sph(0.15, M.white, 0, 0, 0, 1, 1.08, 0.7));
+      g.add(sph(0.032, M.dark, 0.012, -0.005, 0.1, 1, 1, 0.5));
+            var lid = mesh(new T.SphereGeometry(0.138, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.4), M.lid, 0, 0, 0); lid.scale.set(1, 1.05, 0.66); lid.rotation.x = 0.25; g.add(lid);
       return g;
     }
     var EL = eye(-0.22, 1.25), ER = eye(0.23, 1.4);
