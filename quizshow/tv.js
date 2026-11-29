@@ -170,7 +170,7 @@
     if (!S || walking || !hostEl() || document.hidden) { return; }
     var ph = S.ph, r = Math.random();
     if (ph === "lobby") {
-      if (r < 0.3 && atHome()) { hostTrip(160 + Math.random() * 820, 150, 0.9, rnd(["wave", "dance", "pointup", "bow"]), 1900); }
+      if (r < 0.3 && atHome()) { hostTrip(1020 + Math.random() * 200, 150, 0.9, rnd(["wave", "dance", "pointup", "bow"]), 1900); }
       else if (r < 0.75) { gest(rnd(["quiff", "watch", "wave", "shrug", "spin"]), 1700); }
     } else if (ph === "q") { if (r < 0.45 && atHome()) { gest(rnd(["watch", "quiff", "point"]), 1500); } }
     else if (ph === "pick" || ph === "rev" || ph === "board") { if (r < 0.35 && atHome()) { gest(rnd(["quiff", "shrug", "watch"]), 1500); } }
