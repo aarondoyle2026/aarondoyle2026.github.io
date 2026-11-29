@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Test on one phone · Hit the Buzzer!</title>
+<style>
+html,body{margin:0;height:100%;background:#16525a;font-family:system-ui,sans-serif;color:#fff3d6;overflow:hidden}
+body{display:flex;flex-direction:column}
+.tv{flex:none;width:100%;aspect-ratio:16/9;border:0;border-bottom:4px solid #e8b84a;background:#000}
+.ph{flex:1;width:100%;border:0;min-height:0}
+.bar{flex:none;display:flex;gap:6px;align-items:center;justify-content:space-between;padding:4px 8px;font-size:13px;background:#23315f}
+.bar button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:4px 10px;background:#ef6c4a;color:#fff}
+@media (orientation:landscape){body{flex-direction:row}.tv{height:100%;width:auto;flex:1;aspect-ratio:auto;border-bottom:0;border-right:4px solid #e8b84a}.ph{flex:none;width:340px}.bar{display:none}}
+</style></head>
+<body>
+<iframe class="tv" id="tv" allow="autoplay; fullscreen; screen-wake-lock"></iframe>
+<div class="bar"><span id="st">Starting the studio…</span><span>Tap TV for sound <button id="rb">Restart</button></span></div>
+<iframe class="ph" id="ph" allow="autoplay; screen-wake-lock"></iframe>
+<script>
+(function () {
+  var tv = document.getElementById("tv"), ph = document.getElementById("ph"), st = document.getElementById("st");
+  var n = (/[?&]bots=(\d)/.exec(location.search) || [0, "2"])[1];
+  try { localStorage.removeItem("qs_tv"); } catch (e) { }
+  tv.src = "index.html?bots=" + n + "&t=" + Date.now();
+  tv.onload = function () {
+    var tries = 0, w = tv.contentWindow;
+    var go = setInterval(function () {
+      tries++;
+      try {
+        var b = w.document.getElementById("startBtn");
+        if (b && b.offsetParent !== null && !w.QSTV.state()) { b.click(); }
+        var s = w.QSTV && w.QSTV.state && w.QSTV.state();
+        if (s && s.code) { clearInterval(go); ph.src = "play.html#" + s.code; st.textContent = "Room " + s.code + " · " + n + " robots"; }
+      } catch (e) { }
+      if (tries > 60) { clearInterval(go); st.textContent = "Couldn't start the studio. Tap Restart."; }
+    }, 300);
+  };
+  document.getElementById("rb").onclick = function () { location.reload(); };
+})();
+</script>
+</body></html>

@@ -665,5 +665,33 @@
   $("resumeBtn").onclick = function (e) { e.stopPropagation(); openStudio(true); };
   $("start").onclick = function () { openStudio(false); };
   var origSave = save; save = function () { S.t = Date.now(); origSave(); };
+  /* ---------- practice robots: add ?bots=2 to the TV address to get opponents for a solo test ---------- */
+  var BOTN = Math.max(0, Math.min(6, +((/[?&]bots=(\d)/.exec(location.search) || [])[1] || 0))), BOTNAMES = ["Robo Rita", "Botty Barry", "Chip", "Sparky", "Gizmo Gina", "Tin Tom"], botDue = {};
+  function isBot(id) { return String(id).indexOf("bot") === 0; }
+  if (BOTN) {
+    setInterval(function () {
+      if (!S || !S.players) { return; }
+      var bots = S.players.filter(function (p) { return isBot(p.id); }), humans = S.players.length - bots.length, now = Date.now(), i;
+      for (i = 0; i < bots.length; i++) { bots[i].seen = now; }
+      if (S.ph === "lobby" && humans >= 1 && bots.length < BOTN && S.players.length < 8 && !botDue.join) {
+        botDue.join = now + 1200;
+      }
+      if (botDue.join && now > botDue.join) {
+        botDue.join = 0; var free = QS.CH.filter(function (c) { return !takenCh(c.id, ""); });
+        if (free.length && S.ph === "lobby") { var k = bots.length; onMsg({ k: "join", id: "bot" + k + "_" + S.code, name: BOTNAMES[k % BOTNAMES.length], ch: free[Math.floor(Math.random() * free.length)].id }); }
+      }
+      for (i = 0; i < bots.length; i++) {
+        var b = bots[i], key = b.id;
+        if (S.ph === "q" && S.q && !S.ans[b.id] && eligible(b.id) && !b.out) {
+          var dk = key + ":" + S.q.seq;
+          if (!botDue[dk]) { botDue[dk] = now + 1200 + Math.random() * S.q.dur * 0.6; }
+          else if (botDue[dk] > 0 && now > botDue[dk]) { botDue[dk] = -1; var a = Math.random() < 0.55 ? S.q.right : Math.floor(Math.random() * 4); onMsg({ k: "ans", id: b.id, seq: S.q.seq, a: a, rt: now - S.q.t0 }); }
+        }
+        if (S.ph === "pick" && S.picker === b.id && S.picked == null) { if (!botDue.pick) { botDue.pick = now + 2500; } else if (now > botDue.pick) { botDue.pick = 0; onMsg({ k: "pick", id: b.id, i: Math.floor(Math.random() * 3) }); } }
+        if (S.ph === "steal" && S.thief === b.id) { if (!botDue.rob) { botDue.rob = now + 2500; } else if (now > botDue.rob) { botDue.rob = 0; var vs = victims(b.id); if (vs.length) { onMsg({ k: "rob", id: b.id, v: vs[Math.floor(Math.random() * vs.length)].id }); } } }
+      }
+    }, 250);
+  }
+
   window.QSTV = { state: function () { return S; }, pub: pub, primary: primary };
 })();
