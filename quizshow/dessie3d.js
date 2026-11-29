@@ -28,10 +28,10 @@
     var gd = new Uint8Array([150, 255]), grad = new T.DataTexture(gd, 2, 1, T.LuminanceFormat); grad.minFilter = grad.magFilter = T.NearestFilter; grad.needsUpdate = true;
     function std(c, rough, metal, o) { var m = new T.MeshToonMaterial({ color: c, gradientMap: grad }); if (o && o.emissive) { o = { emissive: o.emissive, emissiveIntensity: o.emissiveIntensity }; } else { o = null; } if (o) { for (var k in o) { m[k] = o[k]; } } m.color.convertSRGBToLinear(); if (m.emissive) { m.emissive.convertSRGBToLinear(); } return m; }
     var M = {
-      skin: std(0xf0b896, 0.55), hair: std(0x6b2f17, 0.32, 0.05), hair2: std(0x8c4322, 0.3, 0.05),
-      jk: std(0x1b2a6b, 0.42, 0.15), satin: std(0x0d0d16, 0.2, 0.1), tr: std(0x12121c, 0.5), shoe: std(0x08080c, 0.12, 0.2),
+      skin: std(0xf0b896, 0.55), hair: std(0x7a4a26, 0.32, 0.05), hair2: std(0x9a6034, 0.3, 0.05), teal: std(0x22c6b8), vest: std(0xa8307f), ruby: std(0xd0213a),
+      jk: std(0x8a2468, 0.42, 0.15), satin: std(0x5a1244, 0.2, 0.1), tr: std(0x7a1f5c, 0.5), shoe: std(0x08080c, 0.12, 0.2),
       white: std(0xffffff, 0.35), teeth: std(0xffffff, 0.2), gold: std(0xf2c14e, 0.25, 0.9), mouth: std(0x4a1418, 0.6), tongue: std(0xd9556e, 0.5),
-      iris: std(0x2f7fb5, 0.25), dark: std(0x0a0a10, 0.2), brow: std(0x6b2f17, 0.5), mic: std(0xc9ced6, 0.25, 1), micH: std(0x1c1c22, 0.3, 0.6),
+      iris: std(0x2f7fb5, 0.25), dark: std(0x0a0a10, 0.2), brow: std(0x5e3519, 0.5), mic: std(0xc9ced6, 0.25, 1), micH: std(0x1c1c22, 0.3, 0.6),
       cheek: new T.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.18 }), lid: std(0xe8ac88, 0.6)
     };
     var OUT = new T.MeshBasicMaterial({ color: 0x14121e, side: T.BackSide }); OUT.color.convertSRGBToLinear();
@@ -80,15 +80,19 @@
     torso.add(sph(0.025, M.dark, 0, 1.08, 0.42)); torso.add(sph(0.025, M.dark, 0, 0.92, 0.42));
     function lapel(sx) { var l = mesh(new T.BoxGeometry(0.15, 1.08, 0.04), M.satin, sx * 0.17, 1.08, 0.4); l.rotation.set(-0.16, 0, sx * -0.3); torso.add(l); }
     lapel(-1); lapel(1);
-    function bow(sx) { var b = mesh(new T.ConeGeometry(0.085, 0.17, 12), M.satin, sx * 0.085, 1.6, 0.3); b.rotation.z = sx * Math.PI / 2; b.scale.set(1, 1, 0.55); torso.add(b); }
-    bow(-1); bow(1); torso.add(sph(0.04, M.satin, 0, 1.6, 0.32));
+    var vest = mesh(new T.ConeGeometry(0.27, 0.72, 3, 1), M.vest, 0, 0.74, 0.36); vest.rotation.set(0.1, 0, 0); vest.scale.set(1, 1, 0.22); torso.add(vest);
+    torso.add(sph(0.035, M.gold, 0, 0.56, 0.42)); torso.add(sph(0.035, M.gold, 0, 0.72, 0.41)); torso.add(sph(0.035, M.gold, 0, 0.88, 0.4));
+    var chain = mesh(new T.TorusGeometry(0.13, 0.014, 6, 20, Math.PI), M.gold, 0.13, 0.66, 0.42, true); chain.rotation.z = Math.PI; torso.add(chain);
+    for (var rf = 0; rf < 4; rf++) { torso.add(sph(0.045, M.white, (rf % 2 ? 0.03 : -0.03), 1.02 + rf * 0.12, 0.43, 1.2, 0.8, 0.6)); }
+    function bow(sx) { var b = mesh(new T.ConeGeometry(0.15, 0.3, 14), M.teal, sx * 0.15, 1.6, 0.34); b.rotation.z = sx * Math.PI / 2; b.scale.set(1, 1, 0.5); torso.add(b); }
+    bow(-1); bow(1); torso.add(sph(0.065, M.teal, 0, 1.6, 0.37));
     torso.add(sph(0.045, M.satin, 0, 0.5, 0.33, 1, 1, 0.5));
-    var pq = mesh(new T.ConeGeometry(0.07, 0.12, 3), M.gold, 0.33, 1.08, 0.36); pq.scale.set(1, 1, 0.3); torso.add(pq);
+    var pq = mesh(new T.ConeGeometry(0.07, 0.12, 3), M.white, 0.33, 1.08, 0.36); pq.scale.set(1, 1, 0.3); torso.add(pq);
     torso.add(sph(0.035, M.gold, -0.3, 1.25, 0.39));
     /* fine sequin glitter through the velvet */
     var SQ = [], sqm = [], sqg = new T.SphereGeometry(0.016, 6, 4);
     function radAt(y) { for (var j = 1; j < prof.length; j++) { if (y <= prof[j][1]) { var u = (y - prof[j - 1][1]) / (prof[j][1] - prof[j - 1][1]); return prof[j - 1][0] + (prof[j][0] - prof[j - 1][0]) * u; } } return 0.5; }
-    for (i = 0; i < 46; i++) {
+    for (i = 0; i < 0; i++) {
       var a = Math.random() * Math.PI * 2, yy = -0.2 + Math.random() * 1.5, rr = radAt(yy);
       if (Math.abs(Math.sin(a)) < 0.4 && Math.cos(a) > 0 && yy > 0.55) { continue; }
       var mm = std(0xdfe6ff, 0.15, 1, { emissive: new T.Color(0x8fa8ff), emissiveIntensity: 0.4 }), sq = new T.Mesh(sqg, mm);
@@ -104,6 +108,10 @@
       return { sh: sh, el: el };
     }
     var AL = arm(-0.62), AR = arm(0.62);
+    AR.el.add(sph(0.035, M.gold, -0.08, -0.84, 0.06)); AR.el.add(sph(0.022, M.ruby, -0.08, -0.84, 0.095));
+    var cards = grp(0.02, -0.86, 0.1, AL.el); cards.rotation.set(-0.3, 0.2, 0.15);
+    cards.add(mesh(new T.BoxGeometry(0.3, 0.2, 0.02), M.white, 0, -0.06, 0)); cards.add(mesh(new T.BoxGeometry(0.3, 0.2, 0.02), std(0xf3ead2), 0.03, -0.03, -0.025));
+    cards.add(mesh(new T.BoxGeometry(0.2, 0.025, 0.01), M.satin, 0, -0.02, 0.015, true)); cards.add(mesh(new T.BoxGeometry(0.14, 0.025, 0.01), M.satin, 0, -0.08, 0.015, true));
     var mic = grp(0, -0.76, 0.02, AR.el);
     mic.add(mesh(new T.CylinderGeometry(0.045, 0.032, 0.42, 16), M.micH, 0, -0.16, 0));
     mic.add(mesh(new T.CylinderGeometry(0.06, 0.05, 0.05, 16), M.mic, 0, -0.37, 0));
@@ -139,10 +147,10 @@
     var tongue = sph(0.07, M.tongue, 0, -0.045, 0.03, 1, 0.4, 0.5); mouth.add(tongue);
     var smile = mesh(new T.TorusGeometry(0.11, 0.014, 6, 20, Math.PI * 0.8), M.mouth, 0, 0.05, 0.035); smile.rotation.z = Math.PI + Math.PI * 0.1; mouth.add(smile);
     /* slick hair: tight sides, glossy swept-back quiff */
-    var cap = mesh(new T.SphereGeometry(0.62, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.33), M.hair, 0, hc + 0.04, -0.08);
+    var cap = mesh(new T.SphereGeometry(0.62, 40, 18, 0, Math.PI * 2, Math.PI * 0.2, Math.PI * 0.2), M.hair, 0, hc + 0.0, -0.08);
     cap.scale.set(1.07, 0.98, 0.99); cap.rotation.x = -0.28; head.add(cap);
     head.add(sph(0.09, M.hair, -0.6, hc + 0.14, 0.05, 0.42, 1.5, 0.9)); head.add(sph(0.09, M.hair, 0.6, hc + 0.14, 0.05, 0.42, 1.5, 0.9));
-    var qf = grp(0.04, hc + 0.44, 0.04, head); qf.rotation.set(0.05, 0, -0.1); qf.scale.setScalar(0.92);
+    var QFY = hc + 0.44, qf = grp(0.04, QFY, 0.04, head); qf.rotation.set(0.05, 0, -0.1); qf.scale.setScalar(0.92);
     qf.add(sph(0.34, M.hair, 0, -0.02, -0.05, 1.65, 0.5, 1.5));
     /* the big curl rolling forward over the forehead */
     var curl = mesh(new T.TorusGeometry(0.24, 0.17, 16, 32, Math.PI * 1.5), M.hair, 0.02, 0.12, 0.3);
@@ -197,6 +205,9 @@
       /* blink */
       if (now > blinkAt) { if (now > blinkAt + 140) { blinkAt = now + 2500 + Math.random() * 3000; } else { A.eye = Math.min(A.eye, 0.1); } }
 
+      /* the toupee never quite keeps up */
+      var tp = walk ? 0.04 + Math.abs(Math.sin(t * 11)) * 0.06 : dance ? Math.abs(Math.sin(t * 9)) * 0.12 : c.contains("jump") ? Math.max(0, Math.sin(t * 13 - 0.6)) * 0.32 : laugh ? Math.abs(Math.sin(t * 16)) * 0.07 : c.contains("shock") ? 0.2 : c.contains("duck") ? 0.15 : 0;
+      tp = sm("tp", tp, dt, 14); qf.position.y = QFY + tp; qf.rotation.x = 0.05 - tp * 1.4; qf.rotation.z = -0.1 + Math.sin(t * 7) * tp * 0.8;
       root.rotation.y = sm("yaw", A.yaw, dt, 8) + spin;
       body.position.y = sm("by", A.by - A.crouch * 0.55, dt, 16); body.rotation.z = sm("broll", A.broll, dt, 12); body.rotation.x = sm("bp", A.bpitch, dt, 8);
       LL.hip.rotation.x = sm("hl", A.hl - A.crouch * 1.1, dt, 18); LR.hip.rotation.x = sm("hr", A.hr - A.crouch * 1.1, dt, 18);

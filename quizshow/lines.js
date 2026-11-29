@@ -1,7 +1,7 @@
 /* Dessie's lines. {n} = player name, {s} = score, {c} = category, {v} = victim. ES5. */
 var LINES = {
   open: [
-    "Hello, hello, HELLO and welcome to Hit the Buzzer! I'm your host, Dessie, and yes, the jacket is real sequins.",
+    "Hello, hello, HELLO and welcome to Hit the Buzzer! I'm your host, Dessie, and no, the hair is not a wig.",
     "Good evening and welcome to Hit the Buzzer! I'm Dessie. Grab your phones, they're your buzzers tonight."
   ],
   lobby: [
