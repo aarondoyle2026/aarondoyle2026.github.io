@@ -21,7 +21,7 @@
   function pl(id) { for (var i = 0; i < S.players.length; i++) { if (S.players[i].id === id) { return S.players[i]; } } return null; }
   function deck(id) { for (var i = 0; i < QDECKS.length; i++) { if (QDECKS[i].id === id) { return QDECKS[i]; } } return QDECKS[0]; }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-  function cap() { return S.players.length ? S.players[0].id : null; }
+  function cap() { for (var i = 0; i < S.players.length; i++) { if (String(S.players[i].id).indexOf("bot") !== 0) { return S.players[i].id; } } return S.players.length ? S.players[0].id : null; }
   function alive() { var r = []; for (var i = 0; i < S.players.length; i++) { if (!S.players[i].out) { r.push(S.players[i]); } } return r; }
   function later(fn, ms) { clearTimeout(T); nextFn = fn; T = setTimeout(function () { nextFn = null; fn(); }, ms); }
   function rt() { return S.ri >= 0 && S.ri < ROUNDS.length ? ROUNDS[S.ri] : null; }
@@ -82,11 +82,19 @@
   /* ---------- Dessie ---------- */
   var VOICE = null, typeI = null, talkT = null, moodT = null, BADV = {}, LIVEU = [], sayT = null, UNLOCKED = false;
   /* Local (on-device) voices are far more reliable than Google's online ones, which drop lines at random. */
+  var MALE = /Connor|George|Ryan|Thomas|Daniel|Arthur|Oliver|Malcolm|Liam|Rishi|Aaron|Tom\b|Evan|Nathan|Alex\b|Guy|Davis|Andrew|Brian|Christopher|Eric|Roger|Male/i;
   function pickVoice() {
     if (!("speechSynthesis" in window)) { return; }
     var v = window.speechSynthesis.getVoices(), i, tests = [
+      /* Dessie is an Irish man: best natural male voices first, then any male English voice */
+      function (x) { return /Connor/i.test(x.name) && /en-IE/i.test(x.lang); },
+      function (x) { return /en-(IE|GB)/i.test(x.lang) && /Natural|Neural|Premium|Enhanced/i.test(x.name) && MALE.test(x.name); },
+      function (x) { return x.localService && /en-(IE|GB)/i.test(x.lang) && MALE.test(x.name); },
+      function (x) { return /UK English Male/i.test(x.name); },
+      function (x) { return /en-(IE|GB)/i.test(x.lang) && MALE.test(x.name); },
+      function (x) { return /^en/i.test(x.lang) && /Natural|Neural|Premium|Enhanced/i.test(x.name) && MALE.test(x.name); },
+      function (x) { return x.localService && /^en/i.test(x.lang) && MALE.test(x.name); },
       function (x) { return x.localService && /en-IE/i.test(x.lang); },
-      function (x) { return x.localService && /en-GB/i.test(x.lang) && /George|Ryan|Thomas|Daniel|Arthur|Oliver|Male/i.test(x.name); },
       function (x) { return x.localService && /en-GB/i.test(x.lang); },
       function (x) { return x.localService && /^en/i.test(x.lang); },
       function (x) { return /en-IE/i.test(x.lang); },
@@ -300,7 +308,8 @@
 
   /* ---------- game flow ---------- */
   function startGame() {
-    if (!S.players.length) { say("We need at least one player! Scan the code on your phone.", "shock"); return; }
+    if (!S.players.length) { say(/[?&]local=1/.test(location.search) ? "Join on the buzzer underneath first, then press Start the show on it." : "We need at least one player! Scan the code on your phone.", "shock"); return; }
+    if (/[?&]local=1/.test(location.search) && !S.players.filter(function (p) { return !isBot(p.id); }).length) { return; }
     for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; }
     S.ri = -1; S.order = null; S.final = null; S.bomb = null;
     S.ph = "intro"; say(rnd(LINES.start), "laugh"); SFX.fanfare(); sync(); hostTrip(560, 140, 1, "bow", 1500);
