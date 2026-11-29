@@ -129,7 +129,53 @@
   }
   window.__ttsDone = function () { clearTimeout(talkT); talking(false); };
   function stopVoice() { if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
-  function hostEl() { return $("host").firstChild; }
+  function hostEl() { return $("host").querySelector(".host"); }
+
+  /* ---------- Dessie on the move ---------- */
+  var HOME = { x: 1312, y: 120, s: 1 }, HP = { x: 1700, y: 120, s: 1 }, walkT = null, stayT = null, gestT = null, HTOK = 0, walking = false;
+  function hplace(x, y, s, ms) { var e = $("host"); e.style.transition = ms ? "transform " + ms + "ms linear" : "none"; e.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px) scale(" + s + ")"; }
+  function atHome() { return Math.abs(HP.x - HOME.x) < 6 && Math.abs(HP.y - HOME.y) < 6; }
+  function walkTo(x, y, s, cb) {
+    var g = hostEl(), f = $("host").querySelector(".hflip"); if (!g) { if (cb) { cb(); } return; }
+    var dx = x - HP.x, dy = y - HP.y, d = Math.sqrt(dx * dx + dy * dy); clearTimeout(walkT);
+    if (d < 6) { HP = { x: x, y: y, s: s }; hplace(x, y, s, 250); walkT = setTimeout(function () { if (cb) { cb(); } }, 260); return; }
+    var ms = Math.round(d / 0.6) + 120;
+    if (f) { f.classList.toggle("left", dx < -4); }
+    walking = true; g.classList.add("walk"); $("bubble").classList.add("away");
+    hplace(x, y, s, ms); HP = { x: x, y: y, s: s };
+    walkT = setTimeout(function () { walking = false; g.classList.remove("walk"); if (f) { f.classList.remove("left"); } $("bubble").classList.toggle("away", !atHome()); if (cb) { cb(); } }, ms);
+  }
+  var GESTS = ["wave", "point", "pointup", "watch", "quiff", "shrug", "jump", "duck", "bow", "dance", "spin"];
+  function gest(cls, ms) {
+    var g = hostEl(); if (!g) { return; }
+    for (var i = 0; i < GESTS.length; i++) { g.classList.remove(GESTS[i]); }
+    void g.getBoundingClientRect(); g.classList.add(cls); clearTimeout(gestT);
+    gestT = setTimeout(function () { g.classList.remove(cls); }, ms || 1800);
+  }
+  function hostHome(cb) { HTOK++; clearTimeout(stayT); walkTo(HOME.x, HOME.y, 1, cb); }
+  /* walk somewhere, do a move, then come back home */
+  function hostTrip(x, y, s, g, stay) {
+    var tk = ++HTOK; clearTimeout(stayT);
+    walkTo(x, y, s, function () { if (tk !== HTOK) { return; } if (g) { gest(g, stay); } stayT = setTimeout(function () { if (tk === HTOK) { walkTo(HOME.x, HOME.y, 1); } }, stay || 1800); });
+  }
+  function podSpot(id) {
+    var box = $("pods"), el = box && box.querySelector('[data-id="' + id + '"]'); if (!el) { return null; }
+    var cx = box.offsetLeft + el.offsetLeft + el.offsetWidth / 2, s = 0.72, w = 270 * s, side = cx + 96 + w > 1590 ? -1 : 1, mid = cx + side * 150;
+    return { x: mid - 135, y: 708 - 540, s: s, side: side };
+  }
+  function hostVisit(id, g, stay) { var p = podSpot(id); if (!p) { if (g) { gest(g, stay); } return; } hostTrip(p.x, p.y, p.s, p.side > 0 ? g : (g === "point" ? "point" : g), stay); }
+  function hostEnter() { HP = { x: 1700, y: HOME.y, s: 1 }; hplace(1700, HOME.y, 1, 0); setTimeout(function () { hostHome(function () { gest("wave", 1800); }); }, 400); }
+  /* little bits of business when he's standing about */
+  setInterval(function () {
+    if (!S || walking || !hostEl() || document.hidden) { return; }
+    var ph = S.ph, r = Math.random();
+    if (ph === "lobby") {
+      if (r < 0.3 && atHome()) { hostTrip(160 + Math.random() * 820, 150, 0.9, rnd(["wave", "dance", "pointup", "bow"]), 1900); }
+      else if (r < 0.75) { gest(rnd(["quiff", "watch", "wave", "shrug", "spin"]), 1700); }
+    } else if (ph === "q") { if (r < 0.45 && atHome()) { gest(rnd(["watch", "quiff", "point"]), 1500); } }
+    else if (ph === "pick" || ph === "rev" || ph === "board") { if (r < 0.35 && atHome()) { gest(rnd(["quiff", "shrug", "watch"]), 1500); } }
+  }, 6500);
+
   function mood(m) {
     var h = hostEl(); if (!h) { return; }
     h.classList.remove("laugh", "smug", "shock", "sad"); clearTimeout(moodT);
@@ -244,6 +290,7 @@
     S.players.push(p);
     SFX.join(); setTimeout(function () { charSound(p.ch); }, 250);
     sync(); react(p.id, "happy", 1600);
+    if (S.ph === "lobby") { setTimeout(function () { hostVisit(p.id, "wave", 1800); }, 150); }
     if (S.ph === "lobby") { say(line("joined", { n: name }) + (S.players.length === 1 ? " You're the captain, so your phone has the Start button." : ""), "smug"); }
   }
 
@@ -252,14 +299,14 @@
     if (!S.players.length) { say("We need at least one player! Scan the code on your phone.", "shock"); return; }
     for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; }
     S.ri = -1; S.order = null; S.final = null; S.bomb = null;
-    S.ph = "intro"; say(rnd(LINES.start), "laugh"); SFX.fanfare(); sync();
+    S.ph = "intro"; say(rnd(LINES.start), "laugh"); SFX.fanfare(); sync(); hostTrip(560, 140, 1, "bow", 1500);
     later(nextRound, 3500);
   }
   function nextRound() {
     S.ri++; S.res = null; S.q = null; S.ans = {}; S.bomb = null; S.picker = null; S.pickOpts = null; S.picked = null;
     if (S.ri >= ROUNDS.length) { return over(); }
     var r = rt(); S.qn = 0; S.qcount = r === "bomb" ? LEN[S.len].b : r === "final" ? 0 : LEN[S.len].q;
-    S.ph = "title"; SFX.sting(); say(LINES.round[r], r === "bomb" ? "laugh" : "smug"); sync();
+    S.ph = "title"; SFX.sting(); say(LINES.round[r], r === "bomb" ? "laugh" : "smug"); sync(); hostTrip(-10, 150, 0.75, r === "final" ? "pointup" : "dance", r === "final" ? 4200 : 3000);
     later(afterTitle, r === "final" ? 11500 : 9500);
   }
   function afterTitle() { var r = rt(); if (PICKROUNDS[r]) { startPick(); } else if (r === "bomb") { startBomb(); } else { startFinal(); } }
@@ -288,7 +335,7 @@
     if (r === "bomb") { q.elig = [S.bomb.holder]; }
     if (r === "final") { q.elig = alive().map(function (p) { return p.id; }); S.final.stop = {}; if (S.qn === 8) { setTimeout(function () { say("Double time! From now on the clocks run twice as fast!", "laugh"); }, 300); } }
     if (r !== "bomb") { S.qn++; }
-    S.q = q; S.ans = {}; S.res = null; S.ph = "q"; mainKey = "";
+    S.q = q; S.ans = {}; S.res = null; S.ph = "q"; mainKey = ""; if (!atHome()) { hostHome(); }
     SFX.whoosh(); sync();
     startTick();
     later(endQ, q.dur + 700);
@@ -363,6 +410,7 @@
     if (rights.length) { SFX.right(); } else { SFX.wrong(); }
     for (var id in res) { if (res.hasOwnProperty(id)) { react(id, res[id].ok ? "happy" : "sad", 1800); } }
     var el = q.elig ? q.elig.length : S.players.length;
+    if (atHome()) { gest(!answered ? "watch" : !rights.length ? "shrug" : rights.length === el && el > 1 ? "jump" : "point", 1700); }
     if (r === "final") { say(rights.length ? line(rights.length === 1 ? "oneRight" : "someRight", { n: rights[0].p.name }) : rnd(LINES.noneRight), rights.length ? "smug" : "laugh"); }
     else if (!answered) { say(rnd(LINES.slow), "shock"); }
     else if (!rights.length) { say(rnd(LINES.noneRight), "laugh"); }
@@ -383,7 +431,7 @@
   function endRound() {
     S.ph = "board"; S.res = null; S.q = null;
     var top = S.players.slice().sort(function (a, b) { return b.score - a.score; })[0];
-    if (top) { say(line("board", { n: top.name, s: top.score })); }
+    if (top) { say(line("board", { n: top.name, s: top.score })); setTimeout(function () { hostVisit(top.id, "point", 2200); }, 300); }
     sync(); later(nextRound, 7500);
   }
 
@@ -391,14 +439,14 @@
   function victims(tid) { var r = []; for (var i = 0; i < S.players.length; i++) { if (S.players[i].id !== tid && S.players[i].score > 0) { r.push(S.players[i]); } } return r; }
   function startSteal() {
     var t = pl(S.thief); if (!t) { return nextQ(); }
-    S.ph = "steal"; say(line("steal", { n: t.name }), "smug"); sync();
+    S.ph = "steal"; say(line("steal", { n: t.name }), "smug"); sync(); hostVisit(t.id, "point", 2200);
     later(function () { var v = victims(t.id).sort(function (a, b) { return b.score - a.score; })[0]; if (v) { doSteal(v); } else { nextQ(); } }, 12000);
   }
   function doSteal(v) {
     var t = pl(S.thief); if (!t || S.ph !== "steal") { return; }
     clearTimeout(T); nextFn = null;
     var amt = Math.min(150, v.score); v.score -= amt; t.score += amt; S.ph = "rev"; S.res = {}; S.res[t.id] = { ok: true, pts: amt }; S.res[v.id] = { ok: false, pts: -amt };
-    SFX.steal(); react(t.id, "happy", 1800); react(v.id, "sad", 1800); say(line("stole", { n: t.name, v: v.name }), "laugh");
+    SFX.steal(); react(t.id, "happy", 1800); react(v.id, "sad", 1800); say(line("stole", { n: t.name, v: v.name }), "laugh"); hostVisit(v.id, "shrug", 1300);
     S.thief = null; sync(); later(nextQ, 3800);
   }
 
@@ -414,7 +462,7 @@
     var h = pl(S.bomb.holder); S.ph = "rev"; S.res = {};
     if (ok) {
       S.res[h.id] = { ok: true, pts: 0 }; SFX.right(); react(h.id, "happy", 1200);
-      if (S.players.length > 1) { S.bomb.holder = nextActive(h.id); } say(line("bombPass", { n: pl(S.bomb.holder).name }));
+      if (S.players.length > 1) { S.bomb.holder = nextActive(h.id); } say(line("bombPass", { n: pl(S.bomb.holder).name })); gest("point", 1300);
     } else { S.res[h.id] = { ok: false, pts: 0 }; SFX.wrong(); react(h.id, "sad", 1200); say(line("bombKeep", { n: h.name }), "laugh"); }
     sync(); later(askQ, 1900);
   }
@@ -422,7 +470,7 @@
     var h = pl(S.bomb.holder); S.ph = "rev"; S.res = {};
     var lost = Math.min(200, h.score); h.score -= lost; S.res[h.id] = { ok: false, pts: -lost };
     SFX.boom(); var b = $("boom"); b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
-    react(h.id, "sad", 2500); say(line("boom", { n: h.name }), "laugh"); sync();
+    react(h.id, "sad", 2500); say(line("boom", { n: h.name }), "laugh"); sync(); gest("duck", 1500);
     later(function () { if (S.qn >= S.qcount) { endRound(); } else { newBomb(nextActive(h.id)); } }, 5200);
   }
 
@@ -445,10 +493,11 @@
     if (!S.order) { S.order = S.players.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p) { return p.id; }); }
     S.ph = "over"; S.q = null; S.res = null; var w = pl(S.order[0]);
     SFX.fanfare(); confetti(); if (w) { react(w.id, "happy", 4000); say(line("win", { n: w.name }), "laugh"); }
+    hostHome(function () { gest("dance", 4500); setTimeout(function () { if (S.ph === "over") { gest("bow", 1600); } }, 4700); });
     sync(); setTimeout(function () { if (S.ph === "over") { say(rnd(LINES.again)); } }, 9000);
   }
   function playAgain() { for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; startGame(); }
-  function toLobby() { clearTimeout(T); clearInterval(tickI); nextFn = null; for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; S.bomb = null; S.ri = -1; S.ph = "lobby"; S.q = null; S.res = null; sync(); say(rnd(LINES.lobby)); }
+  function toLobby() { clearTimeout(T); clearInterval(tickI); nextFn = null; for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; S.bomb = null; S.ri = -1; S.ph = "lobby"; S.q = null; S.res = null; sync(); say(rnd(LINES.lobby)); hostHome(); }
 
   /* ---------- rendering ---------- */
   var reacts = {};
@@ -589,7 +638,7 @@
     if (S && S.ph === "lobby" && (k === "ArrowLeft" || k === "ArrowRight")) { var ks = ["short", "std", "long"], i = ks.indexOf(S.len); i = (i + (k === "ArrowRight" ? 1 : 2)) % 3; S.len = ks[i]; mainKey = ""; sync(); }
   });
   function openStudio(res) {
-    ac(); $("start").classList.add("hidden"); $("host").innerHTML = QS.hostSVG(); QS.injectCSS();
+    ac(); $("start").classList.add("hidden"); $("host").innerHTML = '<div class="hflip">' + QS.hostSVG() + '</div>'; QS.injectCSS(); hostEnter();
     if (res && S) { resume(); } else { newRoom(); }
   }
   QS.injectCSS();
