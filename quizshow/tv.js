@@ -135,11 +135,11 @@
   var HOME = { x: 1312, y: 120, s: 1 }, HP = { x: 1700, y: 120, s: 1 }, walkT = null, stayT = null, gestT = null, HTOK = 0, walking = false;
   function hplace(x, y, s, ms) { var e = $("host"); e.style.transition = ms ? "transform " + ms + "ms linear" : "none"; e.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px) scale(" + s + ")"; }
   function atHome() { return Math.abs(HP.x - HOME.x) < 6 && Math.abs(HP.y - HOME.y) < 6; }
-  function walkTo(x, y, s, cb) {
+  function walkTo(x, y, s, cb, fast) {
     var g = hostEl(), f = $("host").querySelector(".hflip"); if (!g) { if (cb) { cb(); } return; }
     var dx = x - HP.x, dy = y - HP.y, d = Math.sqrt(dx * dx + dy * dy); clearTimeout(walkT);
     if (d < 6) { HP = { x: x, y: y, s: s }; hplace(x, y, s, 250); walkT = setTimeout(function () { if (cb) { cb(); } }, 260); return; }
-    var ms = Math.round(d / 0.6) + 120;
+    var ms = Math.round(d / (fast ? 1.5 : 0.6)) + 120;
     if (f) { f.classList.toggle("left", dx < -4); }
     walking = true; g.classList.add("walk"); $("bubble").classList.add("away");
     hplace(x, y, s, ms); HP = { x: x, y: y, s: s };
@@ -152,25 +152,25 @@
     void g.getBoundingClientRect(); g.classList.add(cls); clearTimeout(gestT);
     gestT = setTimeout(function () { g.classList.remove(cls); }, ms || 1800);
   }
-  function hostHome(cb) { HTOK++; clearTimeout(stayT); walkTo(HOME.x, HOME.y, 1, cb); }
+  function hostHome(cb, fast) { HTOK++; clearTimeout(stayT); $("host").removeAttribute("data-face"); walkTo(HOME.x, HOME.y, 1, cb, fast); }
   /* walk somewhere, do a move, then come back home */
   function hostTrip(x, y, s, g, stay) {
-    var tk = ++HTOK; clearTimeout(stayT);
-    walkTo(x, y, s, function () { if (tk !== HTOK) { return; } if (g) { gest(g, stay); } stayT = setTimeout(function () { if (tk === HTOK) { walkTo(HOME.x, HOME.y, 1); } }, stay || 1800); });
+    var tk = ++HTOK; clearTimeout(stayT); $("host").removeAttribute("data-face");
+    walkTo(x, y, s, function () { if (tk !== HTOK) { return; } if (g) { gest(g, stay); } stayT = setTimeout(function () { if (tk === HTOK) { $("host").removeAttribute("data-face"); walkTo(HOME.x, HOME.y, 1); } }, stay || 1800); });
   }
   function podSpot(id) {
     var box = $("pods"), el = box && box.querySelector('[data-id="' + id + '"]'); if (!el) { return null; }
     var cx = box.offsetLeft + el.offsetLeft + el.offsetWidth / 2, s = 0.72, w = 270 * s, side = cx + 96 + w > 1590 ? -1 : 1, mid = cx + side * 150;
     return { x: mid - 135, y: 708 - 540, s: s, side: side };
   }
-  function hostVisit(id, g, stay) { var p = podSpot(id); if (!p) { if (g) { gest(g, stay); } return; } hostTrip(p.x, p.y, p.s, p.side > 0 ? g : (g === "point" ? "point" : g), stay); }
+  function hostVisit(id, g, stay) { var p = podSpot(id); if (!p) { if (g) { gest(g, stay); } return; } hostTrip(p.x, p.y, p.s, p.side > 0 ? g : (g === "point" ? "point" : g), stay); $("host").setAttribute("data-face", p.side > 0 ? "left" : "right"); }
   function hostEnter() { HP = { x: 1700, y: HOME.y, s: 1 }; hplace(1700, HOME.y, 1, 0); setTimeout(function () { hostHome(function () { gest("wave", 1800); }); }, 400); }
   /* little bits of business when he's standing about */
   setInterval(function () {
     if (!S || walking || !hostEl() || document.hidden) { return; }
     var ph = S.ph, r = Math.random();
     if (ph === "lobby") {
-      if (r < 0.3 && atHome()) { hostTrip(1020 + Math.random() * 200, 150, 0.9, rnd(["wave", "dance", "pointup", "bow"]), 1900); }
+      if (r < 0.3 && atHome()) { hostTrip(1190 + Math.random() * 90, 150, 0.9, rnd(["wave", "dance", "pointup", "bow"]), 1900); }
       else if (r < 0.75) { gest(rnd(["quiff", "watch", "wave", "shrug", "spin"]), 1700); }
     } else if (ph === "q") { if (r < 0.45 && atHome()) { gest(rnd(["watch", "quiff", "point"]), 1500); } }
     else if (ph === "pick" || ph === "rev" || ph === "board") { if (r < 0.35 && atHome()) { gest(rnd(["quiff", "shrug", "watch"]), 1500); } }
@@ -335,7 +335,7 @@
     if (r === "bomb") { q.elig = [S.bomb.holder]; }
     if (r === "final") { q.elig = alive().map(function (p) { return p.id; }); S.final.stop = {}; if (S.qn === 8) { setTimeout(function () { say("Double time! From now on the clocks run twice as fast!", "laugh"); }, 300); } }
     if (r !== "bomb") { S.qn++; }
-    S.q = q; S.ans = {}; S.res = null; S.ph = "q"; mainKey = ""; if (!atHome()) { hostHome(); }
+    S.q = q; S.ans = {}; S.res = null; S.ph = "q"; mainKey = ""; if (!atHome()) { hostHome(null, true); }
     SFX.whoosh(); sync();
     startTick();
     later(endQ, q.dur + 700);
@@ -640,7 +640,7 @@
   function openStudio(res) {
     ac(); $("start").classList.add("hidden"); $("host").innerHTML = '<div class="hflip">' + QS.hostSVG() + '</div>'; QS.injectCSS();
   /* 3D Dessie where the device can handle it; ?flat=1 keeps the 2D one */
-  if (window.Dessie3D && !/[?&]flat=1/.test(location.search)) { try { window.Dessie3D.mount($("host")); } catch (e) { } }
+  if (window.Dessie2D && !/[?&]flat=1/.test(location.search)) { try { window.Dessie2D.mount($("host"), "host/"); } catch (e) { } }
   hostEnter();
     if (res && S) { resume(); } else { newRoom(); }
   }
