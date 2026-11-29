@@ -28,12 +28,18 @@
     var gd = new Uint8Array([150, 255]), grad = new T.DataTexture(gd, 2, 1, T.LuminanceFormat); grad.minFilter = grad.magFilter = T.NearestFilter; grad.needsUpdate = true;
     function std(c, rough, metal, o) { var m = new T.MeshToonMaterial({ color: c, gradientMap: grad }); if (o && o.emissive) { o = { emissive: o.emissive, emissiveIntensity: o.emissiveIntensity }; } else { o = null; } if (o) { for (var k in o) { m[k] = o[k]; } } m.color.convertSRGBToLinear(); if (m.emissive) { m.emissive.convertSRGBToLinear(); } return m; }
     var M = {
-      skin: std(0xf0b896, 0.55), hair: std(0x7a4a26, 0.32, 0.05), hair2: std(0x9a6034, 0.3, 0.05), teal: std(0x22c6b8), vest: std(0xa8307f), ruby: std(0xd0213a),
-      jk: std(0x8a2468, 0.42, 0.15), satin: std(0x5a1244, 0.2, 0.1), tr: std(0x7a1f5c, 0.5), shoe: std(0x08080c, 0.12, 0.2),
-      white: std(0xffffff, 0.35), teeth: std(0xffffff, 0.2), gold: std(0xf2c14e, 0.25, 0.9), mouth: std(0x4a1418, 0.6), tongue: std(0xd9556e, 0.5),
-      iris: std(0x2f7fb5, 0.25), dark: std(0x0a0a10, 0.2), brow: std(0x5e3519, 0.5), mic: std(0xc9ced6, 0.25, 1), micH: std(0x1c1c22, 0.3, 0.6),
-      cheek: new T.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.18 }), lid: std(0xe8ac88, 0.6)
+      skin: std(0xf0b896, 0.55), hair: std(0x23315f, 0.32, 0.05), hair2: std(0x33467e, 0.3, 0.05), teal: std(0x1f6b6b), vest: std(0x2f6b55), ruby: std(0xd0213a), loafer: std(0x6b3a1e), potato: std(0xc8954f),
+      jk: std(0xef6c4a, 0.42, 0.15), satin: std(0xd9573a, 0.2, 0.1), tr: std(0x26305e, 0.5), shoe: std(0x08080c, 0.12, 0.2),
+      white: std(0xffffff, 0.35), teeth: std(0xffffff, 0.2), gold: std(0xe8b84a, 0.25, 0.9), mouth: std(0x4a1418, 0.6), tongue: std(0xd9556e, 0.5),
+      iris: std(0x2a9d9a, 0.25), dark: std(0x0a0a10, 0.2), brow: std(0x23315f, 0.5), mic: std(0xc9ced6, 0.25, 1), micH: std(0x1c1c22, 0.3, 0.6),
+      cheek: new T.MeshBasicMaterial({ color: 0xff7a6a, transparent: true, opacity: 0.32 }), lid: std(0xe8ac88, 0.6)
     };
+    try {
+      var pc = document.createElement("canvas"); pc.width = pc.height = 64; var px = pc.getContext("2d");
+      px.fillStyle = "#26305e"; px.fillRect(0, 0, 64, 64); px.fillStyle = "#3a4c8c"; px.fillRect(0, 28, 64, 8); px.fillRect(28, 0, 8, 64);
+      px.fillStyle = "#d8c7a0"; px.fillRect(0, 13, 64, 2); px.fillRect(13, 0, 2, 64);
+      var ptx = new T.CanvasTexture(pc); ptx.wrapS = ptx.wrapT = T.RepeatWrapping; ptx.repeat.set(3, 3); ptx.encoding = T.sRGBEncoding; M.tr.map = ptx; M.tr.color.setRGB(1, 1, 1);
+    } catch (e) { }
     var OUT = new T.MeshBasicMaterial({ color: 0x14121e, side: T.BackSide }); OUT.color.convertSRGBToLinear();
     function mesh(geo, mat, x, y, z, noOut) {
       var m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0);
@@ -61,10 +67,10 @@
 
     /* legs: hip -> knee -> foot (patent shoes, satin stripe) */
     function leg(x) {
-      var hip = grp(x, 1.72, 0, body); limb(hip, 0.21, 0.17, 0.74, M.tr);
+      var hip = grp(x, 1.72, 0, body); limb(hip, 0.27, 0.22, 0.74, M.tr);
       
-      var knee = grp(0, -0.74, 0, hip); limb(knee, 0.17, 0.15, 0.74, M.tr);
-      var shoe = sph(0.22, M.shoe, 0, -0.87, 0.16, 0.95, 0.5, 1.9); knee.add(shoe);
+      var knee = grp(0, -0.74, 0, hip); limb(knee, 0.22, 0.19, 0.74, M.tr);
+      var shoe = sph(0.22, M.loafer, 0, -0.87, 0.16, 0.95, 0.5, 1.9); knee.add(shoe); var bit = mesh(new T.TorusGeometry(0.06, 0.014, 6, 14, Math.PI), M.gold, 0, -0.79, 0.3, true); bit.rotation.x = -0.9; knee.add(bit);
       knee.add(mesh(new T.CylinderGeometry(0.155, 0.18, 0.06, 18), M.tr, 0, -0.75, 0));
       return { hip: hip, knee: knee };
     }
@@ -72,23 +78,23 @@
 
     /* tailored velvet tux with satin shawl lapels */
     var torso = grp(0, 1.75, 0, body); torso.scale.set(1.12, 1.0, 1.12);
-    var pts = [], prof = [[0, -0.32], [0.5, -0.32], [0.46, 0], [0.43, 0.28], [0.5, 0.75], [0.6, 1.2], [0.63, 1.4], [0.52, 1.58], [0.22, 1.68], [0, 1.7]];
+    var pts = [], prof = [[0, -0.32], [0.56, -0.32], [0.64, 0], [0.7, 0.32], [0.68, 0.75], [0.64, 1.15], [0.63, 1.4], [0.52, 1.58], [0.22, 1.68], [0, 1.7]];
     for (var i = 0; i < prof.length; i++) { pts.push(new T.Vector2(prof[i][0], prof[i][1])); }
     var jacket = mesh(new T.LatheGeometry(pts, 40), M.jk); jacket.scale.set(1, 1, 0.7); torso.add(jacket);
     torso.add(sph(0.21, M.jk, -0.52, 1.42, 0, 1.25, 0.8, 1.0)); torso.add(sph(0.21, M.jk, 0.52, 1.42, 0, 1.25, 0.8, 1.0));
-    var shirt = mesh(new T.ConeGeometry(0.24, 0.95, 3, 1), M.white, 0, 1.18, 0.37); shirt.rotation.set(-0.16, 0, Math.PI); shirt.scale.set(1, 1, 0.22); torso.add(shirt);
-    torso.add(sph(0.025, M.dark, 0, 1.08, 0.42)); torso.add(sph(0.025, M.dark, 0, 0.92, 0.42));
+    var shirt = mesh(new T.ConeGeometry(0.3, 1.1, 3, 1), M.vest, 0, 1.1, 0.4); shirt.rotation.set(-0.12, 0, Math.PI); shirt.scale.set(1, 1, 0.25); torso.add(shirt);
+
     function lapel(sx) { var l = mesh(new T.BoxGeometry(0.15, 1.08, 0.04), M.satin, sx * 0.17, 1.08, 0.4); l.rotation.set(-0.16, 0, sx * -0.3); torso.add(l); }
     lapel(-1); lapel(1);
-    var vest = mesh(new T.ConeGeometry(0.27, 0.72, 3, 1), M.vest, 0, 0.74, 0.36); vest.rotation.set(0.1, 0, 0); vest.scale.set(1, 1, 0.22); torso.add(vest);
-    torso.add(sph(0.035, M.gold, 0, 0.56, 0.42)); torso.add(sph(0.035, M.gold, 0, 0.72, 0.41)); torso.add(sph(0.035, M.gold, 0, 0.88, 0.4));
-    var chain = mesh(new T.TorusGeometry(0.13, 0.014, 6, 20, Math.PI), M.gold, 0.13, 0.66, 0.42, true); chain.rotation.z = Math.PI; torso.add(chain);
-    for (var rf = 0; rf < 4; rf++) { torso.add(sph(0.045, M.white, (rf % 2 ? 0.03 : -0.03), 1.02 + rf * 0.12, 0.43, 1.2, 0.8, 0.6)); }
-    function bow(sx) { var b = mesh(new T.ConeGeometry(0.15, 0.3, 14), M.teal, sx * 0.15, 1.6, 0.34); b.rotation.z = sx * Math.PI / 2; b.scale.set(1, 1, 0.5); torso.add(b); }
-    bow(-1); bow(1); torso.add(sph(0.065, M.teal, 0, 1.6, 0.37));
+
+    torso.add(sph(0.045, M.gold, -0.2, 0.42, 0.5)); torso.add(sph(0.045, M.gold, 0.2, 0.42, 0.5)); torso.add(sph(0.045, M.gold, -0.22, 0.66, 0.48)); torso.add(sph(0.045, M.gold, 0.22, 0.66, 0.48));
+
+
+
+
     torso.add(sph(0.045, M.satin, 0, 0.5, 0.33, 1, 1, 0.5));
-    var pq = mesh(new T.ConeGeometry(0.07, 0.12, 3), M.white, 0.33, 1.08, 0.36); pq.scale.set(1, 1, 0.3); torso.add(pq);
-    torso.add(sph(0.035, M.gold, -0.3, 1.25, 0.39));
+    var pq = mesh(new T.ConeGeometry(0.08, 0.13, 3), std(0xf3ead2), -0.36, 1.06, 0.4); pq.scale.set(1, 1, 0.3); torso.add(pq);
+    var pin = sph(0.07, M.potato, 0.33, 1.2, 0.42, 1.3, 0.85, 0.5); pin.rotation.z = 0.4; torso.add(pin);
     /* fine sequin glitter through the velvet */
     var SQ = [], sqm = [], sqg = new T.SphereGeometry(0.016, 6, 4);
     function radAt(y) { for (var j = 1; j < prof.length; j++) { if (y <= prof[j][1]) { var u = (y - prof[j - 1][1]) / (prof[j][1] - prof[j - 1][1]); return prof[j - 1][0] + (prof[j][0] - prof[j - 1][0]) * u; } } return 0.5; }
@@ -108,54 +114,53 @@
       return { sh: sh, el: el };
     }
     var AL = arm(-0.62), AR = arm(0.62);
-    AR.el.add(sph(0.035, M.gold, -0.08, -0.84, 0.06)); AR.el.add(sph(0.022, M.ruby, -0.08, -0.84, 0.095));
+
     var cards = grp(0.02, -0.86, 0.1, AL.el); cards.rotation.set(-0.3, 0.2, 0.15);
-    cards.add(mesh(new T.BoxGeometry(0.3, 0.2, 0.02), M.white, 0, -0.06, 0)); cards.add(mesh(new T.BoxGeometry(0.3, 0.2, 0.02), std(0xf3ead2), 0.03, -0.03, -0.025));
-    cards.add(mesh(new T.BoxGeometry(0.2, 0.025, 0.01), M.satin, 0, -0.02, 0.015, true)); cards.add(mesh(new T.BoxGeometry(0.14, 0.025, 0.01), M.satin, 0, -0.08, 0.015, true));
+    cards.add(mesh(new T.BoxGeometry(0.3, 0.22, 0.02), M.teal, 0, -0.06, 0)); cards.add(mesh(new T.BoxGeometry(0.3, 0.22, 0.02), std(0xf3ead2), 0.03, -0.03, -0.025));
+    cards.add(mesh(new T.BoxGeometry(0.2, 0.025, 0.01), M.gold, 0, -0.02, 0.015, true)); cards.add(mesh(new T.BoxGeometry(0.14, 0.025, 0.01), M.gold, 0, -0.08, 0.015, true));
     var mic = grp(0, -0.76, 0.02, AR.el);
-    mic.add(mesh(new T.CylinderGeometry(0.045, 0.032, 0.42, 16), M.micH, 0, -0.16, 0));
-    mic.add(mesh(new T.CylinderGeometry(0.06, 0.05, 0.05, 16), M.mic, 0, -0.37, 0));
-    var grill = sph(0.1, M.mic, 0, -0.46, 0); grill.material = std(0xb8bec8, 0.45, 1, { wireframe: false }); mic.add(grill);
-    mic.add(sph(0.103, std(0x6c7480, 0.5, 1, { wireframe: true }), 0, -0.46, 0));
+    mic.add(mesh(new T.CylinderGeometry(0.045, 0.035, 0.42, 16), M.gold, 0, -0.16, 0));
+    mic.add(mesh(new T.CylinderGeometry(0.075, 0.06, 0.06, 16), M.gold, 0, -0.37, 0));
+    mic.add(sph(0.12, M.gold, 0, -0.52, 0, 1, 1.35, 1)); var gl = mesh(new T.TorusGeometry(0.122, 0.018, 6, 24), std(0xb98a2e), 0, -0.52, 0, true); gl.rotation.y = Math.PI / 2; mic.add(gl); mic.add(sph(0.085, std(0x6b5a3a), 0, -0.52, 0.06, 0.9, 1.3, 0.5));
 
     /* head */
     var neck = grp(0, 1.62, 0, torso); neck.add(mesh(new T.CylinderGeometry(0.13, 0.15, 0.32, 18), M.skin, 0, 0.12, 0));
-    torso.add(mesh(new T.CylinderGeometry(0.17, 0.2, 0.1, 18, 1, true), M.white, 0, 1.69, 0.02));
+    var roll = mesh(new T.TorusGeometry(0.19, 0.08, 10, 24), M.vest, 0, 1.68, 0.02); roll.rotation.x = Math.PI / 2; torso.add(roll); torso.add(mesh(new T.CylinderGeometry(0.16, 0.18, 0.28, 18), M.vest, 0, 1.8, 0.0));
     var head = grp(0, 0.28, 0, neck), hc = 0.56; head.scale.set(1.42 / 1.12, 1.42, 1.42 / 1.12);
     /* one smooth head with a big lantern jaw */
-    var hp = [[0, -0.66], [0.24, -0.65], [0.44, -0.58], [0.57, -0.45], [0.63, -0.28], [0.64, -0.1], [0.62, 0.08], [0.58, 0.25], [0.5, 0.4], [0.37, 0.52], [0.2, 0.59], [0, 0.61]], hv = [];
+    var hp = [[0, -0.6], [0.3, -0.58], [0.5, -0.48], [0.62, -0.3], [0.67, -0.1], [0.65, 0.1], [0.58, 0.28], [0.48, 0.42], [0.34, 0.53], [0.18, 0.59], [0, 0.61]], hv = [];
     for (i = 0; i < hp.length; i++) { hv.push(new T.Vector2(hp[i][0], hp[i][1])); }
     var hgeo = new T.LatheGeometry(new T.SplineCurve(hv).getPoints(40), 48); hgeo.computeVertexNormals();
     var skull = mesh(hgeo, M.skin, 0, hc, 0); skull.scale.set(1.04, 1, 0.9); head.add(skull);
     var earL = sph(0.17, M.skin, -0.64, hc + 0.02, -0.02, 0.45, 1, 0.8); earL.rotation.y = -0.6; head.add(earL); var earR = sph(0.17, M.skin, 0.64, hc + 0.02, -0.02, 0.45, 1, 0.8); earR.rotation.y = 0.6; head.add(earR);
-    head.add(sph(0.15, std(0xf4a98a, 0.45), 0, hc - 0.08, 0.6, 1.0, 0.9, 1.05));
+    head.add(sph(0.12, std(0xee8a72, 0.45), 0, hc - 0.08, 0.6, 1.05, 0.95, 1.0));
     head.add(sph(0.12, M.cheek, -0.36, hc - 0.14, 0.47, 1, 0.65, 0.3)); head.add(sph(0.12, M.cheek, 0.36, hc - 0.14, 0.47, 1, 0.65, 0.3));
     function eye(x, k) {
       var g = grp(x, hc + 0.12, 0.47, head); g.scale.setScalar(k);
       g.add(sph(0.15, M.white, 0, 0, 0, 1, 1.08, 0.7));
-      g.add(sph(0.032, M.dark, 0.012, -0.005, 0.1, 1, 1, 0.5));
-            var lid = mesh(new T.SphereGeometry(0.138, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.4), M.lid, 0, 0, 0); lid.scale.set(1, 1.05, 0.66); lid.rotation.x = 0.25; g.add(lid);
+      g.add(sph(0.07, M.iris, 0.015, -0.03, 0.08, 1, 1, 0.45)); g.add(sph(0.036, M.dark, 0.015, -0.03, 0.105, 1, 1, 0.45)); g.add(sph(0.016, new T.MeshBasicMaterial({ color: 0xffffff }), 0.04, -0.005, 0.115));
+            var lid = mesh(new T.SphereGeometry(0.158, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), M.lid, 0, 0, 0); lid.scale.set(1.02, 1.1, 0.74); lid.rotation.x = 0.45; g.add(lid);
       return g;
     }
-    var EL = eye(-0.22, 1.25), ER = eye(0.23, 1.4);
+    var EL = eye(-0.22, 1.12), ER = eye(0.22, 1.12);
     var BROWY = hc + 0.21;
     function brow(x) { var g = grp(x, BROWY, 0.6, head), b = mesh(new T.TorusGeometry(0.16, 0.06, 10, 20, Math.PI * 0.75), M.brow); b.rotation.set(-0.2, 0, Math.PI * 0.125); b.scale.set(1, 0.55, 1); g.add(b); return g; }
     var BL = brow(-0.23), BR = brow(0.24);
     var mouth = grp(0, hc - 0.3, 0.53, head);
     var mIn = sph(0.2, M.mouth, 0, 0, 0, 1, 0.5, 0.35); mouth.add(mIn);
-    var teeth = mesh(new T.BoxGeometry(0.28, 0.06, 0.05), M.teeth, 0, 0.035, 0.075); mouth.add(teeth);
+    var teeth = mesh(new T.BoxGeometry(0.32, 0.05, 0.05), M.teeth, 0, 0.04, 0.075); mouth.add(teeth);
     var tongue = sph(0.07, M.tongue, 0, -0.045, 0.03, 1, 0.4, 0.5); mouth.add(tongue);
     var smile = mesh(new T.TorusGeometry(0.11, 0.014, 6, 20, Math.PI * 0.8), M.mouth, 0, 0.05, 0.035); smile.rotation.z = Math.PI + Math.PI * 0.1; mouth.add(smile);
     /* slick hair: tight sides, glossy swept-back quiff */
-    var cap = mesh(new T.SphereGeometry(0.62, 40, 18, 0, Math.PI * 2, Math.PI * 0.2, Math.PI * 0.2), M.hair, 0, hc + 0.0, -0.08);
+    var cap = mesh(new T.SphereGeometry(0.62, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.36), M.hair, 0, hc + 0.03, -0.08);
     cap.scale.set(1.07, 0.98, 0.99); cap.rotation.x = -0.28; head.add(cap);
     head.add(sph(0.09, M.hair, -0.6, hc + 0.14, 0.05, 0.42, 1.5, 0.9)); head.add(sph(0.09, M.hair, 0.6, hc + 0.14, 0.05, 0.42, 1.5, 0.9));
     var QFY = hc + 0.44, qf = grp(0.04, QFY, 0.04, head); qf.rotation.set(0.05, 0, -0.1); qf.scale.setScalar(0.92);
-    qf.add(sph(0.34, M.hair, 0, -0.02, -0.05, 1.65, 0.5, 1.5));
-    /* the big curl rolling forward over the forehead */
-    var curl = mesh(new T.TorusGeometry(0.24, 0.17, 16, 32, Math.PI * 1.5), M.hair, 0.02, 0.12, 0.3);
-    curl.rotation.set(0, Math.PI / 2, -0.25); curl.scale.set(0.8, 0.62, 1.7); qf.add(curl);
-    qf.add(sph(0.15, M.hair, 0.02, 0.0, 0.48, 2.5, 0.85, 1.0));
+    /* swept-back pompadour with a cheeky curl */
+    var pomp = sph(0.36, M.hair, -0.04, 0.02, 0.06, 1.75, 0.72, 1.45); pomp.rotation.z = 0.12; qf.add(pomp);
+    var front = sph(0.24, M.hair, -0.1, 0.12, 0.36, 1.7, 0.8, 1.0); front.rotation.z = 0.2; qf.add(front);
+    qf.add(sph(0.1, M.hair2, -0.08, 0.26, 0.42, 3.0, 0.45, 0.9));
+    var curl = mesh(new T.TorusGeometry(0.07, 0.025, 8, 16, Math.PI * 1.6), M.hair, 0.22, 0.02, 0.5); curl.rotation.set(0, 0.3, 0.6); qf.add(curl);
 
     /* ---------- animation ---------- */
     var cur = {}, t0 = performance.now(), last = t0, blinkAt = t0 + 2500, spinAt = 0, hadSpin = false, svg = null;
@@ -207,7 +212,7 @@
 
       /* the toupee never quite keeps up */
       var tp = walk ? 0.04 + Math.abs(Math.sin(t * 11)) * 0.06 : dance ? Math.abs(Math.sin(t * 9)) * 0.12 : c.contains("jump") ? Math.max(0, Math.sin(t * 13 - 0.6)) * 0.32 : laugh ? Math.abs(Math.sin(t * 16)) * 0.07 : c.contains("shock") ? 0.2 : c.contains("duck") ? 0.15 : 0;
-      tp = sm("tp", tp, dt, 14); qf.position.y = QFY + tp; qf.rotation.x = 0.05 - tp * 1.4; qf.rotation.z = -0.1 + Math.sin(t * 7) * tp * 0.8;
+      tp = sm("tp", tp * 0.4, dt, 14); qf.position.y = QFY + tp; qf.rotation.x = 0.05 - tp * 1.4; qf.rotation.z = -0.1 + Math.sin(t * 7) * tp * 0.8;
       root.rotation.y = sm("yaw", A.yaw, dt, 8) + spin;
       body.position.y = sm("by", A.by - A.crouch * 0.55, dt, 16); body.rotation.z = sm("broll", A.broll, dt, 12); body.rotation.x = sm("bp", A.bpitch, dt, 8);
       LL.hip.rotation.x = sm("hl", A.hl - A.crouch * 1.1, dt, 18); LR.hip.rotation.x = sm("hr", A.hr - A.crouch * 1.1, dt, 18);
