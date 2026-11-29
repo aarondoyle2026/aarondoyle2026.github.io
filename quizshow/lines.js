@@ -2,7 +2,12 @@
 var LINES = {
   open: [
     "Hello, hello, HELLO and welcome to Hit the Buzzer! I'm your host, Dessie, and no, the hair is not a wig.",
-    "Good evening and welcome to Hit the Buzzer! I'm Dessie. Grab your phones, they're your buzzers tonight."
+    "Good evening and welcome to Hit the Buzzer! I'm Dessie. Grab your phones, they're your buzzers tonight.",
+    "Good evening! Eight contestants, one winner, and seven people about to blame the questions.",
+    "Welcome! Please put your phones away. If you're going to guess wildly, at least do it yourself. Well, apart from the buzzer bit.",
+    "Tonight we'll discover who knows a little about everything, and who's been very convincing up until now.",
+    "The rules are simple. Which is encouraging, because I've met the contestants.",
+    "Remember, it's only a bit of fun. Unless I win, in which case it's a serious measure of intelligence."
   ],
   lobby: [
     "Come on, come on, join in! Scan the code or type it in on your phone.",
@@ -70,6 +75,30 @@ var LINES = {
     "Speedy {n} takes the big points!",
     "{n} was fastest. Did you even read the question?"
   ],
+  wrong: [
+    "{n}, a brilliant answer to a completely different question.",
+    "{n}, you were in the right ballpark. Unfortunately, the match was in another county.",
+    "Wrong, {n}, but I admire how quickly you committed.",
+    "{n}, you delivered that like someone who'd checked.",
+    "{n}, would you like to blame the wording, the lighting, or the person beside you?",
+    "Bold choice, {n}. Were the other answers too sensible?",
+    "{n}, somewhere, a teacher has just sighed without knowing why.",
+    "{n}, you've given us something to think about. Mainly how you got there.",
+    "I'll give you a moment to distance yourself from that answer, {n}.",
+    "Fair play, {n}. Most people would need longer to get it that wrong."
+  ],
+  right: [
+    "Correct, {n}! You've ruined a perfectly good opportunity for me to slag you.",
+    "That's right, {n}. You may now look smug for five seconds.",
+    "Correct, {n}, and nobody looks more surprised than you.",
+    "Well done, {n}! We'll keep going before anyone asks you to explain it."
+  ],
+  ages: [
+    "Take your time. I've only got a mortgage and a life.",
+    "I can hear the cogs turning. One of them needs oil.",
+    "Are you thinking, or waiting for the question to change?",
+    "The clock's ticking. At this stage, even the clock has a guess."
+  ],
   slow: [
     "Hello? Is anyone there? You have to actually press something.",
     "Not a single answer. Did the phones fall asleep?"
@@ -106,10 +135,22 @@ var LINES = {
   board: [
     "{n} is out in front with {s}! Can anyone catch them?",
     "At the top it's {n} with {s}. The rest of ye, pull your socks up.",
-    "{n} leads on {s}. Plenty still to play for!"
+    "{n} leads on {s}. Plenty still to play for!",
+    "{n}, you're in first place. Try to remain someone the rest of us can tolerate."
+  ],
+  boardLast: [
+    "{n}, you're providing a valuable service. Without you, someone else would be last.",
+    "{n}, you've a fierce amount of confidence for someone whose score I can see."
+  ],
+  boardTie: [
+    "{n} and {v} are level at the top. Two brilliant minds, or two people getting lucky in exactly the same order."
+  ],
+  comeback: [
+    "A comeback from {n}! Lovely. I'd nearly finished your farewell speech."
   ],
   finalStart: [
-    "Clocks are set. The person with the most points has the most time. Good luck!"
+    "Clocks are set. The person with the most points has the most time. Good luck!",
+    "Clocks are set. One last round separates glory from 'I nearly won this once.'"
   ],
   out: [
     "{n}'s clock is empty! You're out!",
@@ -120,7 +161,14 @@ var LINES = {
   win: [
     "And the winner of Hit the Buzzer is... {n}! Take a bow, you absolute legend!",
     "Ladies and gentlemen, your champion... {n}!",
-    "{n} wins! Unbelievable stuff. Somebody get them a trophy!"
+    "{n} wins! Unbelievable stuff. Somebody get them a trophy!",
+    "Congratulations, {n}! You've won bragging rights, and judging by your face, we'll never hear the end of it."
+  ],
+  outro: [
+    "To everyone else: remember, nobody can take this experience away from you. Though several of you have already asked.",
+    "Thanks for playing. If you enjoyed yourselves, tell your friends. If you didn't, keep that same confidence you had during the wrong answers.",
+    "You've been a wonderful audience. Admittedly, I haven't checked your references.",
+    "Goodnight, and drive safely. I've seen enough questionable decisions for one evening."
   ],
   again: [
     "Same again? The captain can press Play again.",

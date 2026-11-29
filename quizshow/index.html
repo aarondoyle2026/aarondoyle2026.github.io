@@ -6,7 +6,7 @@
 <title>Hit the Buzzer!</title>
 <meta name="theme-color" content="#120f2a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;background:#0b0920;overflow:hidden;font-family:"Baloo 2",system-ui,sans-serif;color:#fff}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 0%,#3a2a8a 0%,#16123a 55%,#0b0920 100%)}
@@ -103,10 +103,65 @@ html,body{margin:0;height:100%;background:#0b0920;overflow:hidden;font-family:"B
 @keyframes rise{to{transform:translate(-50%,-60px);opacity:0}}
 .vav{width:140px}.vav .ch{width:140px;height:154px}
 .lbr .mini .ch{width:52px;height:56px}
+
+/* ---------- retro studio theme (painted set + illustrated cast) ---------- */
+:root{--cream:#fff3d6;--navy:#23315f;--gold:#e8b84a;--teal:#1d6466;--coral:#ef6c4a}
+#wrap{background:#1b1636}
+#bg{position:absolute;inset:0;background:#e9604a url(bg/stage.jpg) center/cover no-repeat}
+.rays{display:none}
+.logo,.big,.code,#rinfo,#start .logo{font-family:"Alfa Slab One",Georgia,serif;font-weight:400}
+.logo{color:var(--cream);text-shadow:3px 3px 0 var(--navy),-2px -2px 0 var(--navy),2px -2px 0 var(--navy),-2px 2px 0 var(--navy),0 8px 16px rgba(0,0,0,.35)}
+.logo b{color:#ffd23f}
+#rinfo{color:var(--cream);font-size:28px;text-shadow:2px 2px 0 var(--navy),-1px -1px 0 var(--navy),0 0 12px rgba(0,0,0,.5)}
+#joinmini{background:var(--cream);color:var(--navy);border:3px solid var(--gold)}#joinmini b{color:#c2410c}
+#bubble{background:var(--cream);color:var(--navy);border:4px solid var(--gold);box-shadow:0 6px 0 rgba(35,49,95,.4)}
+#bubble:after{border-left-color:var(--gold)}
+.card{border:18px solid transparent;border-radius:34px;background:linear-gradient(180deg,#1f6f71,#16525a) padding-box,radial-gradient(circle,#fffbe6 0 4px,#ffd27a 5.5px,rgba(255,210,122,0) 8px) -5px -5px/28px 28px border-box,linear-gradient(180deg,#f08a3c,#df5f2e) border-box;box-shadow:inset 0 0 0 4px var(--gold),0 0 0 4px #c98a2a,0 12px 0 rgba(35,20,40,.35)}
+#panel{padding:10px 18px}
+#qcard{background:linear-gradient(180deg,#fff6dd,#fbe9c2) padding-box,radial-gradient(circle,#fffbe6 0 4px,#ffd27a 5.5px,rgba(255,210,122,0) 8px) -5px -5px/28px 28px border-box,linear-gradient(180deg,#f08a3c,#df5f2e) border-box;height:158px;padding:4px 18px}
+#qtext{color:var(--navy)}
+#qcat{border:3px solid var(--navy);top:-30px;color:var(--navy)}#qnum{background:var(--teal);border:3px solid var(--gold);top:-30px;color:var(--cream)}
+#tbar{background:rgba(35,49,95,.45);border:2px solid var(--gold);height:12px;margin:8px 0}
+#tsec{color:#ffd23f;text-shadow:2px 2px 0 var(--navy),-1px -1px 0 var(--navy);top:168px}
+.ans{background:var(--cream)!important;color:var(--navy);text-shadow:none;border:4px solid var(--gold);border-left:16px solid var(--ac,#999);box-shadow:0 5px 0 rgba(35,49,95,.45);height:58px;padding-left:76px}
+.ans .dot{background:var(--ac,#999);border:3px solid var(--navy);left:10px;top:5px;width:44px;height:44px}
+.ans.right{box-shadow:0 0 0 6px #4fd18b,0 0 34px #ffe9a0}
+.ans.dim{opacity:.4}
+.big{color:#ffd23f;text-shadow:3px 3px 0 var(--navy),-2px -2px 0 var(--navy),2px -2px 0 var(--navy),-2px 2px 0 var(--navy),0 6px 0 rgba(0,0,0,.25)}
+.sub{color:var(--cream)}
+.code{color:#ffd23f;text-shadow:4px 4px 0 var(--navy),-2px -2px 0 var(--navy),2px -2px 0 var(--navy),-2px 2px 0 var(--navy)}
+.url{color:var(--cream)}
+#qr{border:6px solid var(--gold);background:#fff;width:270px;height:270px}#qr img,#qr canvas{width:270px!important;height:270px!important}#lobby{gap:24px}.code{font-size:92px}
+.lens button,.btn{background:var(--cream);color:var(--navy);border:3px solid var(--gold)}
+.lens button.on{background:#ffd23f;border-color:var(--navy)}
+.btn.go{background:var(--coral);border-color:#b8402a;color:#fff;box-shadow:0 6px 0 #a53a24}
+#ctl button{background:rgba(35,49,95,.55);color:var(--cream)}
+#ctl{opacity:.75}
+.cat{border:5px solid var(--gold);color:var(--navy)}
+.pod{width:180px}
+.pod .av{width:150px;height:150px;margin:10px auto 0}
+.pod .base{height:94px;border-radius:10px 10px 6px 6px;background:linear-gradient(180deg,#22807d,#165c5e);border:4px solid var(--gold);border-top:9px solid var(--pc);box-shadow:0 6px 0 rgba(30,20,40,.35),inset 0 -12px 0 rgba(0,0,0,.12)}
+.pod .nm{left:14px;right:14px;bottom:44px;background:var(--cream);color:var(--navy);border:3px solid var(--gold);border-radius:8px;font-size:21px;line-height:28px;text-shadow:none}
+.pod .sc{color:var(--cream);bottom:2px;text-shadow:2px 2px 0 var(--navy)}
+.pod .lamp{opacity:1;top:auto;bottom:86px;right:12px;width:40px;height:20px;border-radius:20px 20px 4px 4px;background:#9c1f2b;border:3px solid var(--navy);z-index:2}
+.pod.lit .lamp{background:#ff3b3b;box-shadow:0 0 22px 6px #ff7a5a}
+.pod .res.ok{color:#5dff9c;text-shadow:2px 2px 0 var(--navy)}.pod .res.no{color:#ff7a8a;text-shadow:2px 2px 0 var(--navy)}
+.pod .clock{color:#ffd23f;text-shadow:2px 2px 0 var(--navy)}
+.lbr .ix{color:#ffd23f;text-shadow:2px 2px 0 var(--navy)}
+.lbr .bar{border:3px solid var(--gold)}
+.lbr .t{color:var(--cream);text-shadow:2px 2px 0 var(--navy)}
+.lbr .mini,.lbr .mini .ch{width:56px;height:58px}
+.podium{height:372px}
+.podium .pl .av2{width:125px;height:190px}.podium{height:330px;margin-top:0}
+.podium .pl .n{color:var(--cream);text-shadow:2px 2px 0 var(--navy)}
+.podium .blk{background:linear-gradient(180deg,#ffd76a,#e09a2c);border:4px solid var(--navy);color:var(--navy)}
+.vav .ch{width:150px;height:158px}
+#start{background:linear-gradient(rgba(27,22,54,.45),rgba(27,22,54,.75)),url(bg/stage.jpg) center/cover}
 </style>
 </head>
 <body>
 <div id="wrap"><div id="stage">
+  <div id="bg"></div>
   <div class="rays"></div>
   <div id="hdr"><div class="logo">HIT THE <b>BUZZER!</b></div><div id="rinfo"></div><div id="joinmini" class="hidden">Join: <b id="jcode"></b></div></div>
   <div id="bubble" class="hide"><span id="btext"></span></div>

@@ -313,6 +313,7 @@
   function skip() { if (nextFn && (S.ph === "title" || S.ph === "board" || S.ph === "intro")) { clearTimeout(T); var f = nextFn; nextFn = null; stopVoice(); f(); } }
 
   function startPick() {
+    if (!atHome()) { hostHome(null, true); }
     var low = null, i, cands = [];
     for (i = 0; i < S.players.length; i++) { if (low === null || S.players[i].score < low) { low = S.players[i].score; } }
     for (i = 0; i < S.players.length; i++) { if (S.players[i].score === low) { cands.push(S.players[i]); } }
@@ -355,6 +356,7 @@
     sync();
     if (all) { clearTimeout(T); later(endQ, 600); }
   }
+  var agesSeq = -1;
   function startTick() {
     clearInterval(tickI); lastTick = Date.now(); var lastSec = -1;
     tickI = setInterval(function () {
@@ -363,6 +365,7 @@
       var f = $("tfill"); if (f) { f.style.width = (100 * left / S.q.dur) + "%"; }
       var ts = $("tsec"); if (ts) { ts.textContent = rt() === "clock" ? Math.max(0, Math.round(30 * left / S.q.dur) * 10) + " pts" : sec + "s"; }
       if (sec !== lastSec && sec <= 5 && sec > 0) { SFX.tick(); } lastSec = sec;
+      if (el > S.q.dur * 0.55 && agesSeq !== S.q.seq && !Object.keys(S.ans || {}).length && rt() !== "final") { agesSeq = S.q.seq; say(rnd(LINES.ages), "smug"); gest("watch", 2500); }
       var r = rt();
       if (r === "bomb" && S.bomb) { S.bomb.fuse -= dt; if (Math.random() < 0.25) { tone(2400, 0.015, "square", 0.04); } if (S.bomb.fuse <= 0) { clearInterval(tickI); clearTimeout(T); explode(); } }
       if (r === "final" && S.final) { finalTick(dt); }
@@ -413,9 +416,11 @@
     if (atHome()) { gest(!answered ? "watch" : !rights.length ? "shrug" : rights.length === el && el > 1 ? "jump" : "point", 1700); }
     if (r === "final") { say(rights.length ? line(rights.length === 1 ? "oneRight" : "someRight", { n: rights[0].p.name }) : rnd(LINES.noneRight), rights.length ? "smug" : "laugh"); }
     else if (!answered) { say(rnd(LINES.slow), "shock"); }
-    else if (!rights.length) { say(rnd(LINES.noneRight), "laugh"); }
+    else if (!rights.length) { var wr0 = wrongOnes(res); say(wr0.length && Math.random() < 0.5 ? line("wrong", { n: rnd(wr0).name }) : rnd(LINES.noneRight), "laugh"); }
     else if (rights.length === el && el > 1) { say(rnd(LINES.allRight), "shock"); }
     else if (r === "fastest" || r === "clock") { say(line("fastest", { n: rights[0].p.name }), "smug"); }
+    else if (wrongOnes(res).length && Math.random() < 0.45) { say(line("wrong", { n: rnd(wrongOnes(res)).name }), "laugh"); }
+    else if (Math.random() < 0.4) { say(line("right", { n: rnd(rights).p.name }), "smug"); }
     else if (rights.length === 1 && el > 1) { say(line("oneRight", { n: rights[0].p.name }), "smug"); }
     else { say(line("someRight", { n: rights[0].p.name })); }
     if (r === "steal" && rights.length) { var t = rights[0].p, vs = victims(t.id); if (vs.length) { S.thief = t.id; } }
@@ -427,11 +432,18 @@
     }
     later(function () { if (S.thief) { startSteal(); } else { nextQ(); } }, 4500);
   }
+  /* players who answered and got it wrong */
+  function wrongOnes(res) { var o = [], k; for (k in S.ans) { if (S.ans.hasOwnProperty(k) && !(res[k] && res[k].ok) && pl(k)) { o.push(pl(k)); } } return o; }
   function nextQ() { if (S.qn >= S.qcount) { endRound(); } else { askQ(); } }
   function endRound() {
     S.ph = "board"; S.res = null; S.q = null;
-    var top = S.players.slice().sort(function (a, b) { return b.score - a.score; })[0];
-    if (top) { say(line("board", { n: top.name, s: top.score })); setTimeout(function () { hostVisit(top.id, "point", 2200); }, 300); }
+    var srt = S.players.slice().sort(function (a, b) { return b.score - a.score; }), top = srt[0], last = srt[srt.length - 1], prev = S.prevRank || {}, cb = null, i;
+    for (i = 0; i < srt.length; i++) { if (prev[srt[i].id] != null && prev[srt[i].id] - i >= 2) { cb = srt[i]; } }
+    S.prevRank = {}; for (i = 0; i < srt.length; i++) { S.prevRank[srt[i].id] = i; }
+    if (top && srt.length > 1 && srt[1].score === top.score && top.score > 0) { say(line("boardTie", { n: top.name, v: srt[1].name })); setTimeout(function () { hostVisit(top.id, "point", 2200); }, 300); }
+    else if (cb) { say(line("comeback", { n: cb.name })); setTimeout(function () { hostVisit(cb.id, "wave", 2200); }, 300); }
+    else if (srt.length >= 3 && last.score < top.score && Math.random() < 0.35) { say(line("boardLast", { n: last.name })); setTimeout(function () { hostVisit(last.id, "shrug", 2200); }, 300); }
+    else if (top) { say(line("board", { n: top.name, s: top.score })); setTimeout(function () { hostVisit(top.id, "point", 2200); }, 300); }
     sync(); later(nextRound, 7500);
   }
 
@@ -494,10 +506,10 @@
     S.ph = "over"; S.q = null; S.res = null; var w = pl(S.order[0]);
     SFX.fanfare(); confetti(); if (w) { react(w.id, "happy", 4000); say(line("win", { n: w.name }), "laugh"); }
     hostHome(function () { gest("dance", 4500); setTimeout(function () { if (S.ph === "over") { gest("bow", 1600); } }, 4700); });
-    sync(); setTimeout(function () { if (S.ph === "over") { say(rnd(LINES.again)); } }, 9000);
+    sync(); setTimeout(function () { if (S.ph === "over") { say(rnd(LINES.outro) + " " + rnd(LINES.again)); } }, 9000);
   }
-  function playAgain() { for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; startGame(); }
-  function toLobby() { clearTimeout(T); clearInterval(tickI); nextFn = null; for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; S.bomb = null; S.ri = -1; S.ph = "lobby"; S.q = null; S.res = null; sync(); say(rnd(LINES.lobby)); hostHome(); }
+  function playAgain() { S.prevRank = null; for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; startGame(); }
+  function toLobby() { S.prevRank = null; clearTimeout(T); clearInterval(tickI); nextFn = null; for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; S.bomb = null; S.ri = -1; S.ph = "lobby"; S.q = null; S.res = null; sync(); say(rnd(LINES.lobby)); hostHome(); }
 
   /* ---------- rendering ---------- */
   var reacts = {};
@@ -538,6 +550,8 @@
     if (!force && key === mainKey && S.ph !== "lobby") { return; }
     if (S.ph === "lobby" && key === mainKey && $("lobby")) { return; }
     mainKey = key; var h = "", i;
+    var bgn = S.ph === "intro" || S.ph === "over" ? "crowd" : "stage", bge = $("bg");
+    if (bge && bge.getAttribute("data-bg") !== bgn) { bge.setAttribute("data-bg", bgn); bge.style.backgroundImage = "url(bg/" + bgn + ".jpg)"; }
     if (S.ph === "lobby") {
       m.className = "";
       var u = playURL().replace(/^https?:\/\//, "").replace(/#.*$/, "").replace(/\.html$/, "");
@@ -577,9 +591,9 @@
       return;
     }
     if (S.ph === "over") {
-      var o = S.order || [], places = [1, 0, 2], hts = [120, 170, 85];
+      var o = S.order || [], places = [1, 0, 2], hts = [60, 96, 36];
       h = '<div class="card" id="panel"><div class="big" style="text-align:center;font-size:58px;padding-right:200px;padding-left:200px">' + esc(pl(o[0]) ? pl(o[0]).name : "") + ' wins!</div><div class="podium">';
-      for (i = 0; i < 3; i++) { var pp = pl(o[places[i]]); if (!pp) { continue; } h += '<div class="pl"><div class="av2">' + QS.charSVG(pp.ch, pp.col, places[i] === 0 ? "happy" : "") + '</div><div class="n">' + esc(pp.name) + " · " + pp.score + '</div><div class="blk" style="height:' + hts[i] + 'px">' + (places[i] + 1) + "</div></div>"; }
+      for (i = 0; i < 3; i++) { var pp = pl(o[places[i]]); if (!pp) { continue; } h += '<div class="pl"><div class="av2">' + QS.charFull(pp.ch, places[i] === 0 ? "happy" : "") + '</div><div class="n">' + esc(pp.name) + " · " + pp.score + '</div><div class="blk" style="height:' + hts[i] + 'px">' + (places[i] + 1) + "</div></div>"; }
       h += '</div><div style="position:absolute;right:20px;top:18px;display:flex;flex-direction:column;gap:10px"><button class="btn go" id="tvAgain" style="font-size:26px;padding:6px 22px">Play again</button><button class="btn" id="tvLobby" style="font-size:20px;padding:4px 16px">New players</button></div></div>';
       m.innerHTML = h; $("tvAgain").onclick = playAgain; $("tvLobby").onclick = toLobby; return;
     }
@@ -589,7 +603,7 @@
       for (i = 0; i < 4; i++) {
         var cls = rev ? (i === q.right ? " right" : " dim") : "", who2 = "";
         if (rev) { for (var j = 0; j < S.players.length; j++) { var a = S.ans[S.players[j].id]; if (a && a.a === i) { who2 += "<div>" + QS.charSVG(S.players[j].ch, S.players[j].col, i === q.right ? "happy" : "sad") + "</div>"; } } }
-        h += '<div class="ans' + cls + '" style="background:' + QS.ACOL[i] + '"><div class="dot"></div>' + esc(q.opts[i]) + '<div class="who">' + who2 + "</div></div>";
+        h += '<div class="ans' + cls + '" style="--ac:' + QS.ACOL[i] + '"><div class="dot"></div>' + esc(q.opts[i]) + '<div class="who">' + who2 + "</div></div>";
       }
       if (r !== "bomb") { h += '<div id="tsec"></div>'; }
       m.innerHTML = h;
