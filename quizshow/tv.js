@@ -638,7 +638,10 @@
     if (S && S.ph === "lobby" && (k === "ArrowLeft" || k === "ArrowRight")) { var ks = ["short", "std", "long"], i = ks.indexOf(S.len); i = (i + (k === "ArrowRight" ? 1 : 2)) % 3; S.len = ks[i]; mainKey = ""; sync(); }
   });
   function openStudio(res) {
-    ac(); $("start").classList.add("hidden"); $("host").innerHTML = '<div class="hflip">' + QS.hostSVG() + '</div>'; QS.injectCSS(); hostEnter();
+    ac(); $("start").classList.add("hidden"); $("host").innerHTML = '<div class="hflip">' + QS.hostSVG() + '</div>'; QS.injectCSS();
+  /* 3D Dessie where the device can handle it; ?flat=1 keeps the 2D one */
+  if (window.Dessie3D && !/[?&]flat=1/.test(location.search)) { try { window.Dessie3D.mount($("host")); } catch (e) { } }
+  hostEnter();
     if (res && S) { resume(); } else { newRoom(); }
   }
   QS.injectCSS();
