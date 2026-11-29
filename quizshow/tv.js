@@ -99,14 +99,18 @@
   }
   if ("speechSynthesis" in window) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; }
   /* Browsers only allow sound after a click or key press, so unlock both on the first one. */
+  var SILENT = null;
   function unlock() {
+    /* iPhones mute web audio on silent unless we ask for "playback" audio */
+    try { if (navigator.audioSession) { navigator.audioSession.type = "playback"; } } catch (e) {}
+    if (!SILENT) { try { SILENT = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA"); SILENT.loop = true; SILENT.volume = 0.01; SILENT.setAttribute("playsinline", ""); var pp = SILENT.play(); if (pp && pp.catch) { pp.catch(function () {}); } } catch (e) {} }
     var a = ac(); if (a && a.state !== "running") { try { a.resume(); } catch (e) {} }
     if (a) { try { var bs = a.createBufferSource(); bs.buffer = a.createBuffer(1, 1, 22050); bs.connect(a.destination); bs.start(0); } catch (e) {} }
-    if (!UNLOCKED && "speechSynthesis" in window) { UNLOCKED = true; try { var w = new SpeechSynthesisUtterance(" "); w.volume = 0; window.speechSynthesis.speak(w); } catch (e) {} }
+    if (!UNLOCKED && "speechSynthesis" in window) { UNLOCKED = true; try { var w = new SpeechSynthesisUtterance("."); w.volume = 0.01; window.speechSynthesis.speak(w); } catch (e) {} }
     soundHint();
   }
   function soundHint() { var h = $("sndHint"); if (h) { h.classList.toggle("hidden", !!(AC && AC.state === "running")); } }
-  document.addEventListener("pointerdown", unlock, true); document.addEventListener("keydown", unlock, true); document.addEventListener("touchstart", unlock, true);
+  var UEV = ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"]; for (var ue = 0; ue < UEV.length; ue++) { document.addEventListener(UEV[ue], unlock, true); }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (AC && AC.state !== "running") { try { AC.resume(); } catch (e) {} } if (window.speechSynthesis) { window.speechSynthesis.resume(); } } });
   /* Chrome can get stuck in a paused state; nudge it while speaking. */
   setInterval(function () { var ss = window.speechSynthesis; if (ss && ss.speaking && !ss.paused && VOICE && !VOICE.localService) { ss.pause(); ss.resume(); } else if (ss && ss.paused) { ss.resume(); } soundHint(); }, 9000);

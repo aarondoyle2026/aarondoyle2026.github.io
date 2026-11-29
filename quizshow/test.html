@@ -20,7 +20,7 @@ body{display:flex;flex-direction:column}
   var tv = document.getElementById("tv"), ph = document.getElementById("ph"), st = document.getElementById("st");
   var n = (/[?&]bots=(\d)/.exec(location.search) || [0, "2"])[1];
   try { localStorage.removeItem("qs_tv"); } catch (e) { }
-  tv.src = "index.html?bots=" + n + "&t=" + Date.now();
+  tv.src = "index.html?local=1&bots=" + n + "&t=" + Date.now();
   tv.onload = function () {
     var tries = 0, w = tv.contentWindow;
     var go = setInterval(function () {
@@ -29,7 +29,7 @@ body{display:flex;flex-direction:column}
         var b = w.document.getElementById("startBtn");
         if (b && b.offsetParent !== null && !w.QSTV.state()) { b.click(); }
         var s = w.QSTV && w.QSTV.state && w.QSTV.state();
-        if (s && s.code) { clearInterval(go); ph.src = "play.html#" + s.code; st.textContent = "Room " + s.code + " · " + n + " robots"; }
+        if (s && s.code) { clearInterval(go); ph.src = "play.html?local=1#" + s.code; st.textContent = "Room " + s.code + " · " + n + " robots"; }
       } catch (e) { }
       if (tries > 60) { clearInterval(go); st.textContent = "Couldn't start the studio. Tap Restart."; }
     }, 300);

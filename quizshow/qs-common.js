@@ -149,6 +149,14 @@ var QS = (function () {
   }
   function Net(code, onMsg, onStatus) {
     var self = this; self.ch = null; self.ok = false; self.q = [];
+    /* local mode (?local=1): TV and buzzer on the same device talk directly, no internet needed */
+    if (/[?&]local=1/.test(location.search) && window.BroadcastChannel) {
+      self.bc = new BroadcastChannel("qs_" + code);
+      self.bc.onmessage = function (e) { onMsg(e.data); };
+      self.local = true; self.ok = true;
+      setTimeout(function () { if (onStatus) { onStatus("SUBSCRIBED"); } }, 0);
+      return;
+    }
     loadSB(function (err) {
       if (err || !window.HB_ONLINE) { if (onStatus) { onStatus("error"); } return; }
       var cl = window.supabase.createClient(window.HB_ONLINE.url, window.HB_ONLINE.key, { realtime: { params: { eventsPerSecond: 40 } } });
@@ -162,6 +170,7 @@ var QS = (function () {
     });
   }
   Net.prototype.send = function (obj) {
+    if (this.local) { try { this.bc.postMessage(obj); } catch (e) {} return; }
     if (!this.ok) { this.q.push(obj); return; }
     try { this.ch.send({ type: "broadcast", event: "m", payload: obj }); } catch (e) {}
   };
