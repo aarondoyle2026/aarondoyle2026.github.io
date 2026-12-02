@@ -140,7 +140,7 @@
     }, 80);
   }
   window.__ttsDone = function () { clearTimeout(talkT); talking(false); };
-  function stopVoice() { if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
+  function stopVoice() { stopClips(); if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
   function hostEl() { return $("host").querySelector(".host"); }
 
   /* ---------- Dessie on the move ---------- */
@@ -194,6 +194,63 @@
     if (m) { h.classList.add(m); moodT = setTimeout(function () { h.classList.remove(m); }, 2600); }
   }
   function talking(on) { var h = hostEl(); if (h) { h.classList.toggle("talk", !!on); } }
+  /* ---------- Dessie's recorded voice (voice/manifest.json, made by the "Build Dessie voice" job) ---------- */
+  var VCLIPS = null, VMATCH = [], VRAW = {}, VSRC = null, VGAIN = null, VTOK = 0;
+  function reEsc(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  (function loadVoice() {
+    try {
+      var x = new XMLHttpRequest(); x.open("GET", "voice/manifest.json?v=" + Math.floor(Date.now() / 600000)); x.responseType = "json";
+      x.onload = function () {
+        var m = x.response; if (!m || !m.clips) { return; } VCLIPS = m.clips;
+        Object.keys(m.clips).sort(function (a, b) { return b.length - a.length; }).forEach(function (t) {
+          VMATCH.push({ re: new RegExp("^" + reEsc(t).replace(/\\\{[nvsc]\\\}/g, ".+?") + "\\s*"), f: m.clips[t] });
+        });
+        /* fetch the clips quietly in the background so they're ready when needed */
+        var fs = Object.keys(m.clips).map(function (k) { return m.clips[k]; }), k = 0;
+        (function next() { if (k >= fs.length) { return; } vfetch(fs[k++], function () { setTimeout(next, 120); }); })();
+      };
+      x.send();
+    } catch (e) { }
+  })();
+  function vfetch(f, cb) {
+    if (VRAW[f]) { cb(VRAW[f]); return; }
+    var x = new XMLHttpRequest(); x.open("GET", "voice/" + f); x.responseType = "arraybuffer";
+    x.onload = function () { if (x.status === 200 || x.status === 0) { VRAW[f] = x.response; } cb(VRAW[f] || null); }; x.onerror = function () { cb(null); }; x.send();
+  }
+  /* split what Dessie says into recorded clips (a line can be two lines joined together) */
+  function clipsFor(text) {
+    if (!VMATCH.length) { return null; }
+    var rest = text, out = [], i, m, guard = 0;
+    while (rest && guard++ < 4) {
+      for (i = 0, m = null; i < VMATCH.length; i++) { m = VMATCH[i].re.exec(rest); if (m) { out.push(VMATCH[i].f); rest = rest.slice(m[0].length); break; } }
+      if (!m) { return null; }
+    }
+    return rest ? null : out;
+  }
+  function stopClips() { VTOK++; if (VSRC) { try { VSRC.onended = null; VSRC.stop(); } catch (e) {} VSRC = null; } }
+  function playClips(list, done) {
+    var a = ac(); if (!a) { return false; }
+    if (!VGAIN) { VGAIN = a.createGain(); VGAIN.connect(a.destination); }
+    VGAIN.gain.value = LVL[OPT.voice] * 1.1;
+    var tok = ++VTOK, k = 0;
+    (function next() {
+      if (tok !== VTOK) { return; }
+      if (k >= list.length) { done(); return; }
+      vfetch(list[k++], function (raw) {
+        if (tok !== VTOK) { return; }
+        if (!raw) { next(); return; }
+        try {
+          a.decodeAudioData(raw.slice(0), function (buf) {
+            if (tok !== VTOK) { return; }
+            var src = a.createBufferSource(); src.buffer = buf; src.connect(VGAIN); VSRC = src;
+            src.onended = function () { if (VSRC === src) { VSRC = null; } setTimeout(next, 180); };
+            src.start(0);
+          }, function () { next(); });
+        } catch (e) { next(); }
+      });
+    })();
+    return true;
+  }
   function say(text, m) {
     if (!text) { return; }
     S.msg = text; mood(m);
@@ -201,6 +258,12 @@
     typeI = setInterval(function () { i += 2; t.textContent = text.slice(0, i); if (i >= text.length) { clearInterval(typeI); } }, 28);
     talking(true); clearTimeout(talkT);
     var fallback = Math.max(1200, text.length * 62);
+    stopClips();
+    var clips = OPT.voice ? clipsFor(text) : null;
+    if (clips && ac()) {
+      if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+      if (playClips(clips, function () { clearTimeout(talkT); talking(false); })) { talkT = setTimeout(function () { talking(false); }, fallback + 8000); return; }
+    }
     if (OPT.voice && window.AndroidTTS) {
       try { if (window.AndroidTTS.ready()) { window.AndroidTTS.speak(text.replace(/\bye\b/gi, "yeh"), 1.05, 1.0, LVL[OPT.voice]); talkT = setTimeout(function () { talking(false); }, fallback + 2500); return; } } catch (e) {}
     }
@@ -706,5 +769,5 @@
     }, 250);
   }
 
-  window.QSTV = { state: function () { return S; }, pub: pub, primary: primary };
+  window.QSTV = { state: function () { return S; }, pub: pub, primary: primary, clipsFor: clipsFor };
 })();

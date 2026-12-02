@@ -1,0 +1,28 @@
+name: Build Dessie voice
+on:
+  workflow_dispatch:
+  push:
+    paths: ['quizshow/lines.js', 'quizshow/voice/spoken.json', 'quizshow/voice/build.js']
+permissions:
+  contents: write
+concurrency: dessie-voice
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Record new or changed lines with ElevenLabs
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ vars.ELEVENLABS_VOICE_ID }}
+        run: node quizshow/voice/build.js
+      - name: Publish the clips to the site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A quizshow/voice
+          git commit -m "Record Dessie's voice (run ${GITHUB_RUN_NUMBER}) [skip ci]" || exit 0
+          git pull --rebase
+          git push
