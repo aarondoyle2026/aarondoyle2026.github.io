@@ -140,7 +140,7 @@
     }, 80);
   }
   window.__ttsDone = function () { clearTimeout(talkT); talking(false); };
-  function stopVoice() { stopClips(); if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
+  function stopVoice() { clearTimeout(sayT); stopClips(); if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
   function hostEl() { return $("host").querySelector(".host"); }
 
   /* ---------- Dessie on the move ---------- */
@@ -195,13 +195,13 @@
   }
   function talking(on) { var h = hostEl(); if (h) { h.classList.toggle("talk", !!on); } }
   /* ---------- Dessie's recorded voice (voice/manifest.json, made by the "Build Dessie voice" job) ---------- */
-  var VCLIPS = null, VMATCH = [], VRAW = {}, VSRC = null, VGAIN = null, VTOK = 0;
+  var VCLIPS = null, VDUR = {}, VMATCH = [], VRAW = {}, VSRC = null, VGAIN = null, VTOK = 0;
   function reEsc(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
   (function loadVoice() {
     try {
       var x = new XMLHttpRequest(); x.open("GET", "voice/manifest.json?v=" + Math.floor(Date.now() / 600000)); x.responseType = "json";
       x.onload = function () {
-        var m = x.response; if (!m || !m.clips) { return; } VCLIPS = m.clips;
+        var m = x.response; if (!m || !m.clips) { return; } VCLIPS = m.clips; VDUR = m.durations || {};
         Object.keys(m.clips).sort(function (a, b) { return b.length - a.length; }).forEach(function (t) {
           VMATCH.push({ re: new RegExp("^" + reEsc(t).replace(/\\\{[nvsc]\\\}/g, ".+?") + "\\s*"), f: m.clips[t] });
         });
@@ -214,8 +214,13 @@
   })();
   function vfetch(f, cb) {
     if (VRAW[f]) { cb(VRAW[f]); return; }
-    var x = new XMLHttpRequest(); x.open("GET", "voice/" + f); x.responseType = "arraybuffer";
-    x.onload = function () { if (x.status === 200 || x.status === 0) { VRAW[f] = x.response; } cb(VRAW[f] || null); }; x.onerror = function () { cb(null); }; x.send();
+    var x = new XMLHttpRequest(), finished = false;
+    function finish(raw) { if (!finished) { finished = true; cb(raw); } }
+    try {
+      x.open("GET", "voice/" + f); x.responseType = "arraybuffer"; x.timeout = 8000;
+      x.onload = function () { if ((x.status === 200 || x.status === 0) && x.response && x.response.byteLength) { VRAW[f] = x.response; } finish(VRAW[f] || null); };
+      x.onerror = x.ontimeout = x.onabort = function () { finish(null); }; x.send();
+    } catch (e) { finish(null); }
   }
   /* split what Dessie says into recorded clips (a line can be two lines joined together) */
   function clipsFor(text) {
@@ -227,26 +232,47 @@
     }
     return rest ? null : out;
   }
+  /* Give automatic host cues time to finish; active question, fuse and player-choice timers stay separate. */
+  function voiceDelay(minimum) {
+    var clips = OPT.voice && S ? clipsFor(S.msg || "") : null, seconds = 0, i, duration;
+    if (!clips || !clips.length) { return minimum; }
+    for (i = 0; i < clips.length; i++) {
+      duration = VDUR[clips[i]];
+      if (typeof duration !== "number" || !isFinite(duration) || duration <= 0) { return minimum; }
+      seconds += duration;
+    }
+    /* Match playback's 180ms clip gaps and allow a short fetch/decode margin. */
+    return Math.max(minimum, Math.ceil(seconds * 1000) + (clips.length - 1) * 180 + 500);
+  }
   function stopClips() { VTOK++; if (VSRC) { try { VSRC.onended = null; VSRC.stop(); } catch (e) {} VSRC = null; } }
-  function playClips(list, done) {
+  function playClips(list, done, failed) {
     var a = ac(); if (!a) { return false; }
     if (!VGAIN) { VGAIN = a.createGain(); VGAIN.connect(a.destination); }
     VGAIN.gain.value = LVL[OPT.voice] * 1.1;
-    var tok = ++VTOK, k = 0;
-    (function next() {
+    var tok = ++VTOK, k = 0, buffers = [];
+    function fail() { if (tok === VTOK) { failed(); } }
+    function next() {
       if (tok !== VTOK) { return; }
-      if (k >= list.length) { done(); return; }
-      vfetch(list[k++], function (raw) {
+      if (k >= buffers.length) { done(); return; }
+      try {
+        var src = a.createBufferSource(); src.buffer = buffers[k++]; src.connect(VGAIN); VSRC = src;
+        src.onended = function () { if (VSRC === src) { VSRC = null; } setTimeout(next, 180); };
+        src.start(0);
+      } catch (e) { VSRC = null; fail(); }
+    }
+    /* Check every clip before speaking, so a failed second clip falls back to the full line. */
+    (function prepare() {
+      if (tok !== VTOK) { return; }
+      if (buffers.length >= list.length) { next(); return; }
+      vfetch(list[buffers.length], function (raw) {
         if (tok !== VTOK) { return; }
-        if (!raw) { next(); return; }
+        if (!raw) { fail(); return; }
         try {
           a.decodeAudioData(raw.slice(0), function (buf) {
             if (tok !== VTOK) { return; }
-            var src = a.createBufferSource(); src.buffer = buf; src.connect(VGAIN); VSRC = src;
-            src.onended = function () { if (VSRC === src) { VSRC = null; } setTimeout(next, 180); };
-            src.start(0);
-          }, function () { next(); });
-        } catch (e) { next(); }
+            buffers.push(buf); prepare();
+          }, fail);
+        } catch (e) { fail(); }
       });
     })();
     return true;
@@ -258,21 +284,27 @@
     typeI = setInterval(function () { i += 2; t.textContent = text.slice(0, i); if (i >= text.length) { clearInterval(typeI); } }, 28);
     talking(true); clearTimeout(talkT);
     var fallback = Math.max(1200, text.length * 62);
-    stopClips();
-    var clips = OPT.voice ? clipsFor(text) : null;
+    stopVoice();
+    var clips = OPT.voice ? clipsFor(text) : null, tok;
+    function deviceVoice() {
+      if (tok !== VTOK) { return; }
+      clearTimeout(talkT);
+      if (OPT.voice && window.AndroidTTS) {
+        try { if (window.AndroidTTS.ready()) { window.AndroidTTS.speak(text.replace(/\bye\b/gi, "yeh"), 1.05, 1.0, LVL[OPT.voice]); talkT = setTimeout(function () { talking(false); }, fallback + 2500); return; } } catch (e) {}
+      }
+      if (OPT.voice && "speechSynthesis" in window) {
+        speak(text.replace(/\bye\b/gi, "yeh"), 0);
+        talkT = setTimeout(function () { talking(false); }, fallback + 2500);
+        return;
+      }
+      talkT = setTimeout(function () { talking(false); }, fallback);
+    }
     if (clips && ac()) {
-      if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-      if (playClips(clips, function () { clearTimeout(talkT); talking(false); })) { talkT = setTimeout(function () { talking(false); }, fallback + 8000); return; }
+      tok = VTOK + 1;
+      talkT = setTimeout(function () { talking(false); }, fallback + 8000);
+      if (playClips(clips, function () { clearTimeout(talkT); talking(false); }, deviceVoice)) { return; }
     }
-    if (OPT.voice && window.AndroidTTS) {
-      try { if (window.AndroidTTS.ready()) { window.AndroidTTS.speak(text.replace(/\bye\b/gi, "yeh"), 1.05, 1.0, LVL[OPT.voice]); talkT = setTimeout(function () { talking(false); }, fallback + 2500); return; } } catch (e) {}
-    }
-    if (OPT.voice && "speechSynthesis" in window) {
-      speak(text.replace(/\bye\b/gi, "yeh"), 0);
-      talkT = setTimeout(function () { talking(false); }, fallback + 2500);
-      return;
-    }
-    talkT = setTimeout(function () { talking(false); }, fallback);
+    tok = VTOK; deviceVoice();
   }
 
   /* ---------- questions ---------- */
@@ -324,7 +356,7 @@
     if (S.ph === "lobby") { sync(); say("Welcome back! Phones should reconnect by themselves."); return; }
     if (S.ph === "over") { sync(); return; }
     S.ri = Math.max(-1, S.ri - 1); S.final = null; S.bomb = null; for (var i = 0; i < S.players.length; i++) { S.players[i].out = false; }
-    say("We're back! Picking up where we left off."); later(nextRound, 3500); sync();
+    say("We're back! Picking up where we left off."); later(nextRound, voiceDelay(3500)); sync();
   }
 
   /* ---------- messages from phones ---------- */
@@ -376,14 +408,14 @@
     for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; }
     S.ri = -1; S.order = null; S.final = null; S.bomb = null;
     S.ph = "intro"; say(rnd(LINES.start), "laugh"); SFX.fanfare(); sync(); hostTrip(560, 140, 1, "bow", 1500);
-    later(nextRound, 3500);
+    later(nextRound, voiceDelay(3500));
   }
   function nextRound() {
     S.ri++; S.res = null; S.q = null; S.ans = {}; S.bomb = null; S.picker = null; S.pickOpts = null; S.picked = null;
     if (S.ri >= ROUNDS.length) { return over(); }
     var r = rt(); S.qn = 0; S.qcount = r === "bomb" ? LEN[S.len].b : r === "final" ? 0 : LEN[S.len].q;
     S.ph = "title"; SFX.sting(); say(LINES.round[r], r === "bomb" ? "laugh" : "smug"); sync(); hostTrip(-10, 150, 0.75, r === "final" ? "pointup" : "dance", r === "final" ? 4200 : 3000);
-    later(afterTitle, r === "final" ? 11500 : 9500);
+    later(afterTitle, voiceDelay(r === "final" ? 11500 : 9500));
   }
   function afterTitle() { var r = rt(); if (PICKROUNDS[r]) { startPick(); } else if (r === "bomb") { startBomb(); } else { startFinal(); } }
   function skip() { if (nextFn && (S.ph === "title" || S.ph === "board" || S.ph === "intro")) { clearTimeout(T); var f = nextFn; nextFn = null; stopVoice(); f(); } }
@@ -403,7 +435,7 @@
     if (!(i >= 0 && i < 3)) { return; }
     clearTimeout(T); nextFn = null; S.picked = i; S.cat = S.pickOpts[i]; SFX.lock();
     say(line("picked", { c: deck(S.cat).name }), "smug"); sync();
-    later(askQ, 2600);
+    later(askQ, voiceDelay(2600));
   }
 
   function askQ() {
@@ -506,7 +538,7 @@
       if (S.qn >= 25) { return later(finishFinal, 3000); }
       return later(askQ, 3800);
     }
-    later(function () { if (S.thief) { startSteal(); } else { nextQ(); } }, 4500);
+    later(function () { if (S.thief) { startSteal(); } else { nextQ(); } }, voiceDelay(4500));
   }
   /* players who answered and got it wrong */
   function wrongOnes(res) { var o = [], k; for (k in S.ans) { if (S.ans.hasOwnProperty(k) && !(res[k] && res[k].ok) && pl(k)) { o.push(pl(k)); } } return o; }
@@ -520,7 +552,7 @@
     else if (cb) { say(line("comeback", { n: cb.name })); setTimeout(function () { hostVisit(cb.id, "wave", 2200); }, 300); }
     else if (srt.length >= 3 && last.score < top.score && Math.random() < 0.35) { say(line("boardLast", { n: last.name })); setTimeout(function () { hostVisit(last.id, "shrug", 2200); }, 300); }
     else if (top) { say(line("board", { n: top.name, s: top.score })); setTimeout(function () { hostVisit(top.id, "point", 2200); }, 300); }
-    sync(); later(nextRound, 7500);
+    sync(); later(nextRound, voiceDelay(7500));
   }
 
   /* steal */
@@ -535,7 +567,7 @@
     clearTimeout(T); nextFn = null;
     var amt = Math.min(150, v.score); v.score -= amt; t.score += amt; S.ph = "rev"; S.res = {}; S.res[t.id] = { ok: true, pts: amt }; S.res[v.id] = { ok: false, pts: -amt };
     SFX.steal(); react(t.id, "happy", 1800); react(v.id, "sad", 1800); say(line("stole", { n: t.name, v: v.name }), "laugh"); hostVisit(v.id, "shrug", 1300);
-    S.thief = null; sync(); later(nextQ, 3800);
+    S.thief = null; sync(); later(nextQ, voiceDelay(3800));
   }
 
   /* hot spud */
@@ -559,7 +591,7 @@
     var lost = Math.min(200, h.score); h.score -= lost; S.res[h.id] = { ok: false, pts: -lost };
     SFX.boom(); var b = $("boom"); b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
     react(h.id, "sad", 2500); say(line("boom", { n: h.name }), "laugh"); sync(); gest("duck", 1500);
-    later(function () { if (S.qn >= S.qcount) { endRound(); } else { newBomb(nextActive(h.id)); } }, 5200);
+    later(function () { if (S.qn >= S.qcount) { endRound(); } else { newBomb(nextActive(h.id)); } }, voiceDelay(5200));
   }
 
   /* the last gasp */
@@ -567,7 +599,7 @@
     S.final = { clock: {}, stop: {}, order: [] }; S.qn = 0;
     for (var i = 0; i < S.players.length; i++) { var p = S.players[i]; p.out = false; S.final.clock[p.id] = Math.max(8000, Math.min(40000, Math.round(p.score / 60) * 1000)); }
     S.ph = "rev"; S.q = null; S.res = null; say(rnd(LINES.finalStart)); sync();
-    later(askQ, 4500);
+    later(askQ, voiceDelay(4500));
   }
   function finishFinal() {
     clearInterval(tickI);
@@ -582,7 +614,7 @@
     S.ph = "over"; S.q = null; S.res = null; var w = pl(S.order[0]);
     SFX.fanfare(); confetti(); if (w) { react(w.id, "happy", 4000); say(line("win", { n: w.name }), "laugh"); }
     hostHome(function () { gest("dance", 4500); setTimeout(function () { if (S.ph === "over") { gest("bow", 1600); } }, 4700); });
-    sync(); setTimeout(function () { if (S.ph === "over") { say(rnd(LINES.outro) + " " + rnd(LINES.again)); } }, 9000);
+    sync(); setTimeout(function () { if (S.ph === "over") { say(rnd(LINES.outro) + " " + rnd(LINES.again)); } }, voiceDelay(9000));
   }
   function playAgain() { S.prevRank = null; for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; startGame(); }
   function toLobby() { S.prevRank = null; clearTimeout(T); clearInterval(tickI); nextFn = null; for (var i = 0; i < S.players.length; i++) { S.players[i].score = 0; S.players[i].out = false; } S.order = null; S.final = null; S.bomb = null; S.ri = -1; S.ph = "lobby"; S.q = null; S.res = null; sync(); say(rnd(LINES.lobby)); hostHome(); }

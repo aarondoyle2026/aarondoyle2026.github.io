@@ -2,27 +2,52 @@ name: Build Dessie voice
 on:
   workflow_dispatch:
   push:
-    paths: ['quizshow/lines.js', 'quizshow/voice/spoken.json', 'quizshow/voice/build.js']
+    branches: [main]
+    paths: ['quizshow/lines.js', 'quizshow/voice/spoken.json', 'quizshow/voice/build.js', 'quizshow/voice/catalog.js', 'quizshow/voice/config.json']
 permissions:
   contents: write
+  pages: write
 concurrency: dessie-voice
 jobs:
   record:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
+      - name: Check voice generation and playback
+        run: node --test quizshow/voice/*.test.js
       - name: Record new or changed lines with ElevenLabs
+        id: record
+        continue-on-error: true
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ vars.ELEVENLABS_VOICE_ID }}
+          ELEVENLABS_MODEL: ${{ vars.ELEVENLABS_MODEL }}
         run: node quizshow/voice/build.js
       - name: Publish the clips to the site
+        id: publish
         run: |
+          if [ ! -f quizshow/voice/manifest.json ]; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add -A quizshow/voice
-          git commit -m "Record Dessie's voice (run ${GITHUB_RUN_NUMBER}) [skip ci]" || exit 0
-          git pull --rebase
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Record Dessie's voice (run ${GITHUB_RUN_NUMBER}) [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      # Commits made with GITHUB_TOKEN don't trigger a Pages build by themselves.
+      - name: Rebuild GitHub Pages with the recorded clips
+        if: steps.publish.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
+      - name: Report incomplete recording
+        if: steps.record.outcome == 'failure'
+        run: |
+          echo "::error::Dessie's recording is incomplete. See the recording step above. Saved clips are kept; rerun after fixing the reported problem."
+          exit 1
