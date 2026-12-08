@@ -45,7 +45,7 @@ var chars = items.reduce(function (a, x) { return a + x.say.length; }, 0);
 console.log(items.length + " lines, " + chars + " characters in total");
 if (DRY) { items.forEach(function (x) { console.log("- " + x.say); }); process.exit(0); }
 function missingConfiguration() {
-  fs.writeSync(2, "Dessie has not been configured. Add the ELEVENLABS_API_KEY repository Actions secret. Set a voice in voice/config.json or the ELEVENLABS_VOICE_ID repository Actions variable, then run Build Dessie voice again.\n");
+  fs.writeSync(2, "Dessie has not been configured. Add the ELEVENLABS_API_KEY repository Actions secret. Set the voice and model in voice/config.json, then run Build Dessie voice again.\n");
 }
 if (!VOICE) {
   missingConfiguration();

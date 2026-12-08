@@ -179,6 +179,8 @@ body.has-video .btilt{transform:rotateX(18deg)}
 </style>
 </head>
 <body>
+<script src="dessie/quiz.js"></script>
+<script src="dessie/host.js" data-dessie-game="quiz"></script>
 
 
 <main id="app"></main>
@@ -5266,7 +5268,7 @@ function startGame(){
   if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){err="Two teams have the same name.";return renderSetup()}
   err=""; beep(1,.01);
   const game=cfg.game||"wheel";
-  G={teams:cfg.teams.map((t,i)=>({name:names[i],char:t.char,color:COLORS[i],wedges:[],right:0,asked:0,pos:0,score:0})),decks:cfg.decks.slice(),mode:cfg.mode,timer:cfg.timer,level:cfg.level||"mixed",
+  G={dessieStarted:Date.now(),teams:cfg.teams.map((t,i)=>({name:names[i],char:t.char,color:COLORS[i],wedges:[],right:0,asked:0,pos:0,score:0})),decks:cfg.decks.slice(),mode:cfg.mode,timer:cfg.timer,level:cfg.level||"mixed",
      game,turn:0,used:{},phase:"spin",cur:null,rot:0,streak:0,roll:null,target:null,nRounds:cfg.rounds||10,rounds:(cfg.rounds||10)*PER_ROUND,roundNo:1,theme:"deck"};
   if(game==="pub"){G.nRounds=PUB_R;G.needTopic=true;G.qs=[];G.qi=-1;G.marks={};G.sheet={}}
   if(game==="score"){G.needTopic=G.theme!=="mix";G.roundDeck=null}
@@ -5709,8 +5711,44 @@ function renderLobby(){
 {const o1=renderOver; renderOver=function(){ o1(); if(!ON)return;
   const a=$("again"),st=$("setup"); if(a&&room.isHost())a.onclick=()=>{cfg=clone(room.state.cfg);G=null;startGame()};
   if(st&&room.isHost())st.onclick=()=>room.update(s=>{s.phase="lobby";s.g=null}) }}
-function onlineBoot(){ if(!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), saved=Online.lsGet("room_quiz",null), code=/^[A-Z]{5}$/.test(h)?h:saved; if(!code)return;
+function onlineBoot(){ if(dessieFreshEntry||!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), saved=Online.lsGet("room_quiz",null), code=/^[A-Z]{5}$/.test(h)?h:saved; if(!code)return;
   const r=new Online.Room("quiz"); r.join(code).then(()=>{ if(r.me()){room=r;ON=true;room.on(oOn);Online.setHash(room.code);oOn(room.state,null,true)} else if(h){ /* new visitor via link: name box is on the setup screen */ } else Online.lsSet("room_quiz",null)}).catch(()=>Online.lsSet("room_quiz",null)) }
+
+/* ---------- Dessie public hosting ---------- */
+const dessieHasCode=/^#[A-Za-z]{5}$/.test(location.hash);
+const dessieFreshEntry=/(?:\?|&)fresh=1(?:&|$)/.test(location.search)&&!dessieHasCode;
+let dessieRole=null, dessieLastKey="", dessieIntroduced=false, dessieLocalState=null, dessieLocalRun=0;
+function dessieCue(state,speaker,type,timed,code){
+  const api=window.DessieHost, project=window.DessieAdapters&&window.DessieAdapters.quiz;
+  if(!api||!project)return;
+  speaker=!!speaker;
+  if(dessieRole!==speaker){dessieRole=speaker;if(api.setSpeaker)api.setSpeaker(speaker)}
+  if(!code&&state&&state!==dessieLocalState){dessieLocalState=state;dessieLocalRun++}
+  const view=project(state||{}), quiet=typeof timed==="boolean"?timed:!!view.timed;
+  const key=["quiz",code||"local-"+dessieLocalRun,view.key,type||view.cue,quiet?"timed":"open"].join(":");
+  if(key===dessieLastKey)return;dessieLastKey=key;
+  api.event({game:"quiz",type:type||view.cue,key,detail:view.summary||"",speaker,timed:quiet});
+}
+function dessieSetup(){
+  if(!dessieIntroduced){dessieIntroduced=true;dessieCue(null,!dessieHasCode,"intro");dessieCue(null,!dessieHasCode,"rules")}
+  else dessieCue(null,!/^#[A-Za-z]{5}$/.test(location.hash),"lobby");
+}
+const dessieRenderSetup=renderSetup;
+renderSetup=function(){const result=dessieRenderSetup.apply(this,arguments);dessieSetup();return result};
+function dessieQuiz(){
+  const online=ON&&room;
+  const state=online?Object.assign({},room.state,{g:G}):G;
+  const type=G&&G.phase==="result"&&G.cur&&G.cur.timeout?"timeup":undefined;
+  dessieCue(state,online?room.isHost():true,type,undefined,online?room.code:"");
+}
+["render","renderQuestion","renderOver"].forEach(function(name){
+  const original={render,renderQuestion,renderOver}[name];
+  const wrapped=function(){const result=original.apply(this,arguments);if(G)dessieQuiz();return result};
+  if(name==="render")render=wrapped;else if(name==="renderQuestion")renderQuestion=wrapped;else renderOver=wrapped;
+});
+const dessieRenderLobby=renderLobby;
+renderLobby=function(){const result=dessieRenderLobby.apply(this,arguments);if(room)dessieCue(room.state,room.isHost(),"lobby",false,room.code);return result};
+/* ---------- End Dessie public hosting ---------- */
 
 renderSetup();
 onlineBoot();

@@ -24,6 +24,10 @@ function auto(t) {
 }
 function perform(s, group, t) {
   var tag = TAGS[group] || "warmly";
+  if (group.indexOf("party:") === 0) {
+    var type = group.split(":")[2];
+    tag = { intro: "dramatically", rules: "warmly", ready: "excited", turn: "mischievously", timeup: "dramatically", result: "mischievously", winner: "excited", lobby: "warmly" }[type] || "warmly";
+  }
   if (group === "other") {
     if (t === EXTRA[0]) { tag = "serious"; }
     if (t === EXTRA[3]) { tag = "dramatically"; }
@@ -51,6 +55,13 @@ function load(options) {
     else { Object.keys(o).forEach(function (k) { walk(o[k], group || k); }); }
   }
   walk(ctx.L); EXTRA.forEach(function (t) { walk(t, "other"); });
+  var partyPath = path.join(dir, "../../games/dessie/lines.json");
+  if (options.includeParty !== false && fs.existsSync(partyPath)) {
+    var party = JSON.parse(fs.readFileSync(partyPath, "utf8"));
+    Object.keys(party).forEach(function (game) {
+      Object.keys(party[game]).forEach(function (type) { walk(party[game][type], "party:" + game + ":" + type); });
+    });
+  }
   var items = entries.map(function (x) {
     var s = (spoken[x.t] || auto(x.t)).replace(/\bye\b/g, "yeh");
     if (/\{/.test(s)) { throw new Error("Add a name-free spoken version in voice/spoken.json for: " + x.t); }

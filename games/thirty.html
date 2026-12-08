@@ -269,6 +269,7 @@ body.has-video .card-top .t{font-size:28px}
 </style>
 </head>
 <body>
+<script src="dessie/host.js" data-dessie-game="thirty"></script>
 
 
 <!-- SETUP -->
@@ -809,6 +810,14 @@ const store={get(k,d){try{const v=localStorage.getItem("tsf2_"+k);return v==null
 let cfg=Object.assign({teams:[{name:"Red",players:""},{name:"Blue",players:""}],time:30,goal:36,mode:"mix",decks:[],die:true,special:true,steal:false,snd:true},store.get("cfg",{}));
 cfg.decks=[]; // every visit starts with no decks picked
 let G=null, timer=null, tLeft=0, turnTime=30, phase="", curCard=[], picks=[], wake=null;
+let dessieLocalTurn=0;
+function dessieThirty(type,key,detail,timed){
+  if(!window.DessieHost)return;
+  const online=ON&&room;
+  const session=online?room.code:(G&&G.dessieStarted||"setup"), joining=!online&&/^#[A-Za-z]{5}$/.test(location.hash)&&(type==="intro"||type==="lobby");
+  window.DessieHost.event({game:"thirty",type,key:"thirty:"+session+":"+key,detail:detail||{},speaker:online?room.isHost():!joining,timed:!!timed});
+}
+function dessieThirtyTurn(g){g=g||G;return g?String(g.dessieStarted||"game")+":"+g.teams.map(t=>t.turns).join(".")+":"+g.turn:"setup"}
 
 /* ---------- feedback ---------- */
 let ac=null;
@@ -868,14 +877,16 @@ function renderDecks(){
 }
 function initSetup(){seg("timeSeg","time");seg("goalSeg","goal");seg("modeSeg","mode");
   sw("dieSw","die");sw("spSw","special");sw("stealSw","steal");sw("sndSw","snd");
-  modeNote();renderTeams();renderDecks(); const s=store.get("game",null); $("resumeBtn").hidden=!(s&&!s.over); show("setup");}
+  modeNote();renderTeams();renderDecks(); const s=store.get("game",null); $("resumeBtn").hidden=!(s&&!s.over); show("setup");
+  dessieThirty("intro","setup");}
 $("startGame").onclick=()=>{
   if(cfg.decks.length===0){$("setupErr").textContent="Turn on at least one deck, or tap a preset.";return}
   $("setupErr").textContent=""; beep(1,.01);
   G={cfg:{time:cfg.time,goal:cfg.goal,mode:cfg.mode,die:cfg.die,special:cfg.special,steal:cfg.steal,decks:cfg.decks.slice()},
      teams:cfg.teams.map((t,i)=>({name:(t.name||"").trim()||DEF_NAMES[i],color:TEAM_COLORS[i],players:(t.players||"").split(",").map(s=>s.trim()).filter(Boolean),
        pi:0,pos:0,turns:0,got:0,stole:0,clean:0,effect:null,char:CHARS[t.char]?t.char:DEF_CHARS[i%6]})),
-     turn:0,used:[],over:false,roll:null,log:[],hist:[],pstats:{}};
+      turn:0,used:[],over:false,roll:null,log:[],hist:[],pstats:{},dessieStarted:Date.now()};
+  dessieThirty("rules",G.dessieStarted+":rules");
   G.specials=makeSpecials(G.cfg.goal); disp={}; saveGame(); toBoard();
 };
 $("resumeBtn").onclick=()=>{G=store.get("game",null); if(G){G.roll=null;disp={};toBoard()}};
@@ -1046,6 +1057,7 @@ function handover(){
   $("hoWho").textContent=d||t.name; $("hoChar").innerHTML=charSVG(charOf(t,G.turn));
   $("hoTxt").textContent=`${d?t.name+" · ":""}${turnTime} seconds${G.roll?` · dice ${G.roll}`:""}. Keep the screen away from your team.`;
   overlay("handover");
+  dessieThirty("ready",dessieThirtyTurn()+":ready",{team:t.name});
 }
 $("hoBack").onclick=()=>overlay(null);
 $("revealBtn").onclick=startCard;
@@ -1072,6 +1084,7 @@ function drawCard(){
   out.forEach(o=>G.used.push(o.w)); return out;
 }
 function startCard(){
+  dessieLocalTurn++;
   curCard=drawCard(); picks=curCard.map(()=>false); phase="live";
   const t=team(), d=describer(t);
   $("cardTeam").textContent=(d?d+" · ":"")+t.name; $("cardTeam").style.color=t.color;
@@ -1082,6 +1095,7 @@ function startCard(){
   try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(w=>wake=w).catch(()=>{})}catch(e){}
   beep(880,.25); buzz(40);
   clearInterval(timer);
+  dessieThirty("turn",dessieThirtyTurn()+":live:"+dessieLocalTurn,{},true);
   timer=setInterval(()=>{tLeft--; $("cardTime").textContent=Math.max(0,tLeft); sand.style.transform=`scaleX(${Math.max(0,tLeft)/turnTime})`;
     if(tLeft<=5&&tLeft>0){$("cardTime").classList.add("low");beep(700,.07,"square",.12)}
     if(tLeft<=0)timeUp(false)},1000);
@@ -1097,6 +1111,7 @@ function renderWords(){
 }
 function timeUp(clean){
   if(phase!=="live")return; phase="review"; clearInterval(timer);
+  dessieThirty("timeup",dessieThirtyTurn()+":review:"+(ON&&G.live?G.live.ends:dessieLocalTurn));
   try{wake&&wake.release()}catch(e){} wake=null;
   if(clean){[660,880,1180].forEach((f,i)=>setTimeout(()=>beep(f,.15),i*110));buzz([40,40,40])}
   else{beep(170,.7,"sawtooth",.28);buzz([90,50,90])}
@@ -1126,6 +1141,7 @@ $("confirmBtn").onclick=()=>{
   afterMove(t,from);
 };
 function afterMove(t,from){
+  if(!ON)dessieThirty("result",dessieThirtyTurn()+":result",{team:t.name,score:t.pos});
   overlay(null);
   const moved=Math.min(t.pos,G.cfg.goal)-Math.min(from,G.cfg.goal);
   saveGame();
@@ -1149,10 +1165,11 @@ function stealScreen(missed,done){
     box.appendChild(b)});
   $("stealDone").onclick=done;
 }
-function nextTeam(){ G.turn=(G.turn+1)%G.teams.length; G.roll=null; saveGame(); toBoard(); }
+function nextTeam(){ G.turn=(G.turn+1)%G.teams.length; G.roll=null; saveGame(); toBoard(); if(!ON)dessieThirty("turn",dessieThirtyTurn()+":board",{team:team().name}); }
 
 /* ---------- win ---------- */
 function showWin(w,early){
+  dessieThirty("winner",dessieThirtyTurn()+":winner",{team:w.name,score:w.pos});
   show("win"); $("win").style.setProperty("--tc",w.color); $("winWho").textContent=w.name; $("winChar").innerHTML=charSVG(charOf(w,G.teams.indexOf(w)));
   $("win").querySelector(".label").textContent=early?"Leader when the game ended":"Winner";
   const ul=$("stand"); ul.innerHTML="";
@@ -1169,7 +1186,7 @@ function showWin(w,early){
   [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,"triangle"),i*150)); buzz([80,60,80,60,200]);
 }
 $("again").onclick=()=>{G.teams.forEach(t=>Object.assign(t,{pos:0,turns:0,got:0,stole:0,clean:0,effect:null,pi:0}));
-  Object.assign(G,{turn:0,over:false,log:[],hist:[],pstats:{}}); G.specials=makeSpecials(G.cfg.goal); disp={}; saveGame(); toBoard()};
+  Object.assign(G,{turn:0,over:false,log:[],hist:[],pstats:{},dessieStarted:Date.now()}); G.specials=makeSpecials(G.cfg.goal); disp={}; saveGame(); toBoard(); dessieThirty("rules",G.dessieStarted+":rules")};
 $("toSetup").onclick=initSetup;
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&phase==="live") timeUp(false) });
 (function(){var d=document.getElementById("die");if(!d)return;var labels=["0","1","2","0","1","2"];
@@ -1223,6 +1240,7 @@ function oStartTurn(){ const t=team(), m=oMe();
   saveGame(); beep(880,.25); buzz(40); oCard() }
 function oCard(){
   const L=G.live; clearInterval(oTick); clearInterval(timer); if(!L){overlay(null);return}
+  dessieThirty(L.stage==="live"?"turn":"timeup",dessieThirtyTurn()+":"+L.stage+":"+L.ends,{},L.stage==="live");
   const t=team(), r=oRole(), host=room.isHost();
   curCard=L.card; picks=L.picks.slice(); phase=L.stage; turnTime=L.time;
   if(oLastStage!==L.stage+L.ends){ if(L.stage==="review"&&oLastStage.startsWith("live")){beep(170,.5,"sawtooth",.2);buzz([90,50,90])} oLastStage=L.stage+L.ends }
@@ -1275,6 +1293,9 @@ async function oJoin(code,name){ room=new Online.Room("thirty"); await room.join
 function oLeave(){ if(room){ if(room.state.phase==="lobby"&&room.me())room.update(s=>{s.players=s.players.filter(p=>p.id!==Online.myId)}); room.leave() }
   room=null; ON=false; editing=false; clearInterval(oTick); G=null; disp={}; cfg=Object.assign(cfg,store.get("cfg",{})); Online.setHash(""); overlay(null); initSetup() }
 function oOn(s,old,remote){ if(!ON||!room)return;
+  if(s.phase==="game"&&s.g&&(!old||old.phase!=="game"||!old.g||old.g.dessieStarted!==s.g.dessieStarted))dessieThirty("rules",s.g.dessieStarted+":rules");
+  if(s.phase==="game"&&s.g&&!s.g.live&&old&&old.g&&old.g.live)dessieThirty("result",String(s.g.dessieStarted)+":result:"+old.g.live.ends);
+  if(s.phase==="game"&&s.g&&!s.g.live&&old&&old.g&&s.g.turn!==old.g.turn)dessieThirty("turn",dessieThirtyTurn(s.g)+":board");
   if(s.phase==="lobby"){ G=null; clearInterval(oTick); overlay(null); if(!editing)renderLobby(); return }
   if(!remote&&old&&old.phase==="game")return;
   if(animating){oQueued=true;return}
@@ -1287,6 +1308,7 @@ function oApply(){ const s=room.state; if(!s.g)return; const fresh=!G||$("board"
 function renderLobby(){
   clearInterval(oTick); overlay(null); const s=room.state, m=oMe(), host=room.isHost(), c=s.cfg;
   show("olobby");
+  dessieThirty("lobby","lobby");
   $("olwrap").innerHTML=`${Online.shareHTML(room)}
     <div class="panel"><span class="label">Teams · tap to join one</span>
       ${c.teams.map((t,i)=>{const ps=s.players.filter(p=>p.team===i),mine=m&&m.team===i;return `<button class="oteam" data-t="${i}" style="--tc:${TEAM_COLORS[i]}" aria-pressed="${mine}"><span class="av">${charSVG(t.char)}</span><span><b>${esc(t.name)}</b><small>${ps.length?ps.map(p=>esc(p.name)).join(", "):"Nobody yet"}</small></span><em>${mine?"Your team":"Join"}</em></button>`}).join("")}
@@ -1300,7 +1322,8 @@ function renderLobby(){
   if($("ostart"))$("ostart").onclick=()=>{ if(!(room.state.cfg.decks||[]).length){ $("oedit").onclick(); $("setupErr").textContent="Pick your decks first, or tap Select all."; return } $("startGame").onclick() };
 }
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&ON&&room)room.refresh&&room.refresh() });
-function onlineBoot(){ if(!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), saved=Online.lsGet("room_thirty",null), code=/^[A-Z]{5}$/.test(h)?h:saved; if(!code)return;
+function onlineBoot(){ if(!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), explicit=/^[A-Z]{5}$/.test(h); if(!explicit&&new URLSearchParams(location.search).get("fresh")==="1")return;
+  const saved=Online.lsGet("room_thirty",null), code=explicit?h:saved; if(!code)return;
   const r=new Online.Room("thirty"); r.join(code).then(()=>{ if(r.me()){room=r;ON=true;room.on(oOn);Online.setHash(room.code);oOn(room.state,null,true)} else if(!h)Online.lsSet("room_thirty",null)}).catch(()=>Online.lsSet("room_thirty",null)) }
 
 initSetup();

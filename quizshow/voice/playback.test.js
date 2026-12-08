@@ -106,7 +106,7 @@ test('recorded speech cancels pending browser speech and prior Android speech', 
   assert.deepEqual(h.spoken, []);
 });
 
-const selectedCatalog = require('./catalog').load({ env: {} });
+const selectedCatalog = require('./catalog').load({ env: {}, includeParty: false });
 const selectedManifest = {
   voice: selectedCatalog.voice,
   model: selectedCatalog.model,
@@ -119,7 +119,7 @@ function displayText(template) {
 
 test('all 117 selected game templates resolve to their exact recording and preserve displayed names', () => {
   assert.equal(selectedCatalog.items.length, 117);
-  assert.equal(selectedManifest.voice, 'zhqwEJnIn9nJv0L8nUkS');
+  assert.equal(selectedManifest.voice, require('./config.json').voice);
   assert.equal(selectedManifest.model, 'eleven_v4');
   const h = setup(selectedManifest);
   for (const item of selectedCatalog.items) {

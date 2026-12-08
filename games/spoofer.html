@@ -126,6 +126,8 @@ body{background-image:radial-gradient(1000px 520px at 50% -12%,rgba(207,95,119,.
 </style>
 </head>
 <body>
+<script src="dessie/spoofer.js"></script>
+<script src="dessie/host.js" data-dessie-game="spoofer"></script>
 
 
 <main id="app"></main>
@@ -605,7 +607,7 @@ function renderSetup(){
     const names=cfg.players.map((p,i)=>p.trim()||`Player ${i+1}`);
     if(new Set(names.map(x=>x.toLowerCase())).size!==names.length){err="Two players have the same name.";return renderSetup()}
     err=""; beep(1,.01);
-    G={names,scores:names.map(()=>0),round:0,used:[]};
+    G={dessieStarted:Date.now(),names,scores:names.map(()=>0),round:0,used:[]};
     newRound();
   };
 }
@@ -707,6 +709,7 @@ let room=null, peek=false, otick=null;
 const me_=()=>room&&room.me();
 const oP=(s,id)=>(s.players||[]).find(p=>p.id===id);
 function oRound(s){
+  if(!s.round)s.dessieStarted=Date.now();
   const ids=PRESETS[s.preset], decks=PACKS.filter(p=>!ids||ids.includes(p.id)); s.used=s.used||[];
   let deck,word,g=0; do{deck=decks[Math.floor(Math.random()*decks.length)];word=deck.w[Math.floor(Math.random()*deck.w.length)]}while(s.used.includes(word)&&g++<200);
   s.used.push(word); if(s.used.length>400)s.used=s.used.slice(-200);
@@ -798,11 +801,41 @@ function oRender(){
 let _lastRound=null;
 const _oRender=oRender; oRender=function(){ if(room&&room.state&&room.state.round!==_lastRound){_lastRound=room.state.round;peek=false} _oRender() };
 function onlineBoot(){
-  if(!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), saved=Online.lsGet("room_spoofer",null), code=/^[A-Z]{5}$/.test(h)?h:saved; if(!code)return;
+  if(dessieFreshEntry||!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), saved=Online.lsGet("room_spoofer",null), code=/^[A-Z]{5}$/.test(h)?h:saved; if(!code)return;
   const r=new Online.Room("spoofer"); r.join(code).then(()=>{if(r.me()){room=r;room.on(oRender);Online.setHash(room.code);oRender()}else{Online.lsSet("room_spoofer",null)}}).catch(()=>Online.lsSet("room_spoofer",null));
 }
 
-if(G&&G.phase==="verdict"&&G.stage==="done")showScores(); else if(G&&G.phase==="talk")render(); else renderSetup();
+
+/* ---------- Dessie public hosting ---------- */
+const dessieHasCode=/^#[A-Za-z]{5}$/.test(location.hash);
+const dessieFreshEntry=/(?:\?|&)fresh=1(?:&|$)/.test(location.search)&&!dessieHasCode;
+let dessieRole=null, dessieLastKey="", dessieIntroduced=false, dessieLocalState=null, dessieLocalRun=0;
+function dessieCue(state,speaker,type,timed,code){
+  const api=window.DessieHost, project=window.DessieAdapters&&window.DessieAdapters.spoofer;
+  if(!api||!project)return;
+  speaker=!!speaker;
+  if(dessieRole!==speaker){dessieRole=speaker;if(api.setSpeaker)api.setSpeaker(speaker)}
+  if(!code&&state&&state!==dessieLocalState){dessieLocalState=state;dessieLocalRun++}
+  const view=project(state||{}), quiet=typeof timed==="boolean"?timed:!!view.timed;
+  const key=["spoofer",code||"local-"+dessieLocalRun,view.key,type||view.cue,quiet?"timed":"open"].join(":");
+  if(key===dessieLastKey)return;dessieLastKey=key;
+  api.event({game:"spoofer",type:type||view.cue,key,detail:view.summary||"",speaker,timed:quiet});
+}
+function dessieSetup(){
+  if(!dessieIntroduced){dessieIntroduced=true;dessieCue(null,!dessieHasCode,"intro");dessieCue(null,!dessieHasCode,"rules")}
+  else dessieCue(null,!/^#[A-Za-z]{5}$/.test(location.hash),"lobby");
+}
+const dessieRenderSetup=renderSetup;
+renderSetup=function(){const result=dessieRenderSetup.apply(this,arguments);dessieSetup();return result};
+const dessieRender=render;
+render=function(){const result=dessieRender.apply(this,arguments);if(G)dessieCue(G,true);return result};
+const dessieShowScores=showScores;
+showScores=function(){const result=dessieShowScores.apply(this,arguments);if(G)dessieCue(G,true,"result",false);return result};
+const dessieOnlineRender=oRender;
+oRender=function(){const result=dessieOnlineRender.apply(this,arguments);if(room&&room.state)dessieCue(room.state,room.isHost(),undefined,undefined,room.code);return result};
+/* ---------- End Dessie public hosting ---------- */
+
+if(dessieFreshEntry)renderSetup(); else if(G&&G.phase==="verdict"&&G.stage==="done")showScores(); else if(G&&G.phase==="talk")render(); else renderSetup();
 onlineBoot();
 </script>
 
