@@ -168,6 +168,7 @@ body.has-video .obtns button{padding:16px 8px}
 </style>
 </head>
 <body>
+<script src="dessie/host.js" data-dessie-game="forehead"></script>
 
 
 <section id="home" class="screen"><div class="wrap">
@@ -660,6 +661,12 @@ const store = { get(k,d){try{const v=localStorage.getItem("ff_"+k);return v==nul
                 set(k,v){try{localStorage.setItem("ff_"+k,JSON.stringify(v))}catch(e){}} };
 let settings = Object.assign({time:60,tilt:true,flip:false,snd:true}, store.get("settings",{}));
 let pack=null, deck=[], cur=null, log=[], tLeft=0, tick=null, wake=null, locked=false, running=false;
+let dessieRound=0;
+function dessieForehead(type,key,detail,timed){
+  if(!window.DessieHost)return;
+  const joining=!room&&/^#[A-Za-z]{5}$/.test(location.hash)&&(type==="intro"||type==="lobby");
+  window.DessieHost.event({game:"forehead",type,key:"forehead:"+(room?room.code:"local")+":"+key,detail:detail||{},speaker:room?room.isHost():!joining,timed:!!timed});
+}
 
 function renderGrid(){
   const g=$("grid"); g.innerHTML="";
@@ -682,6 +689,7 @@ function openSheet(p){
   [...$("timeSeg").children].forEach(b=>b.setAttribute("aria-pressed",+b.dataset.t===settings.time?"true":"false"));
   setSw($("tiltSw"),settings.tilt); setSw($("flipSw"),settings.flip); setSw($("sndSw"),settings.snd);
   $("sheet").hidden=false;
+  dessieForehead("ready","pack:"+p.id+":"+dessieRound);
 }
 $("closeSheet").onclick=()=>$("sheet").hidden=true;
 $("sheet").onclick=e=>{if(e.target.id==="sheet")$("sheet").hidden=true};
@@ -741,6 +749,8 @@ async function start(){
   const d=buildDeck();
   if(d.length<5){$("customWords").focus();$("sheetSample").textContent="Add at least 5 words to play.";return}
   deck=d; log=[]; $("sheet").hidden=true;
+  dessieRound++;
+  dessieForehead("ready","round:"+dessieRound+":ready");
   beep(1,.01); enableTilt();
   goFullscreen();
   try{ if(navigator.wakeLock) wake=await navigator.wakeLock.request("screen") }catch(e){}
@@ -748,6 +758,7 @@ async function start(){
   const iv=setInterval(()=>{n--; if(n>0){$("countN").textContent=n;beep(520,.15)} else {clearInterval(iv);$("count").hidden=true;beginRound()}},900);
 }
 function beginRound(){
+  dessieForehead("turn","round:"+dessieRound+":live",{},true);
   $("home").hidden=true; $("results").hidden=true; $("play").hidden=false;
   tLeft=settings.time; running=true; locked=false; neutral=true; updateBar(); next(); beep(880,.25);
   tick=setInterval(()=>{tLeft--; updateBar(); if(tLeft<=5&&tLeft>0)beep(700,.08,"square"); if(tLeft<=0)end()},1000);
@@ -775,12 +786,14 @@ document.addEventListener("keydown",e=>{ if($("play").hidden)return; if(e.key===
 
 function end(){
   if(!running)return; running=false; clearInterval(tick); beep(300,.5,"triangle");
+  dessieForehead("timeup","round:"+dessieRound+":timeup");
   try{wake&&wake.release()}catch(e){} wake=null;
   leaveFullscreen();
   $("play").hidden=true; showResults();
 }
 function showResults(){
   const c=log.filter(x=>x.ok).length;
+  dessieForehead("result","round:"+dessieRound+":result",{score:c});
   $("resPack").textContent=pack.name+" · "+settings.time+"s round";
   $("resScore").textContent=c;
   $("resSub").textContent=(log.length-c)+" passed"+(log.length?" · "+Math.round(c/log.length*100)+"% hit rate":"");
@@ -793,7 +806,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden&&running) 
 document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElement&&running&&tLeft>1){} });
 $("goBtn").onclick=start;
 $("againBtn").onclick=start;
-$("homeBtn").onclick=()=>{$("results").hidden=true;$("home").hidden=false};
+$("homeBtn").onclick=()=>{$("results").hidden=true;$("home").hidden=false;dessieForehead("lobby","local:lobby:"+dessieRound)};
 /* ---------- online play ---------- */
 const esc=Online.esc;
 let room=null, otick=null;
@@ -809,6 +822,8 @@ function oMark(i,ok){ok?(beep(660,.1),setTimeout(()=>beep(990,.15),90)):beep(220
 function oRender(){
   if(!room||!room.state)return; clearInterval(otick);
   const s=room.state, me=room.me(), host=room.isHost(), pk=packOf(s.pack), g=s.players[s.guesser], amG=me&&g&&g.id===me.id;
+  const cue=s.phase==="play"?"turn":s.phase==="done"?"result":s.phase==="ready"?"ready":"lobby";
+  dessieForehead(cue,[s.dessieStarted||"room",s.round||0,s.guesser||0,s.phase,s.phase==="play"||s.phase==="done"?s.ends||0:""].join(":"),{},s.phase==="play");
   $("home").hidden=true; $("oscreen").hidden=false; document.documentElement.style.setProperty("--c",pk.c);
   const top=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="label">Room <b style="color:var(--x-gold)">${esc(room.code)}</b> · ${esc(pk.name)}</span><span style="display:flex;gap:8px;align-items:center">${Online.videoButtonHTML()}<button class="alt" id="oLeave" style="padding:7px 12px">Leave</button></span></div>`;
   const scores=`<div class="panel"><span class="label">Scores</span><ul class="res-list" style="grid-template-columns:1fr">${s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<li style="justify-content:space-between"><span>${esc(p.name)}</span><span>${p.score}</span></li>`).join("")}</ul></div>`;
@@ -837,7 +852,7 @@ function oRender(){
   $("oLeave").onclick=oLeave; Online.wireVideoButton(room,()=>me?me.name:"Guest"); if(s.phase==="lobby")Online.wireShare(room);
   if($("opack"))$("opack").onchange=e=>room.update(x=>{x.pack=e.target.value});
   app_q("#otime button").forEach(b=>b.onclick=()=>room.update(x=>{x.time=+b.dataset.v}));
-  if($("ostart"))$("ostart").onclick=()=>{beep(1,.01);room.update(x=>{if(x.players.length<2)return false;x.players.forEach(p=>p.score=0);x.guesser=0;oDeck(x);x.phase="ready";x.round=1})};
+  if($("ostart"))$("ostart").onclick=()=>{beep(1,.01);room.update(x=>{if(x.players.length<2)return false;x.players.forEach(p=>p.score=0);x.guesser=0;oDeck(x);x.phase="ready";x.round=1;x.dessieStarted=Date.now()})};
   if($("ogo"))$("ogo").onclick=()=>{beep(880,.25);room.update(x=>{if(x.phase!=="ready")return false;x.phase="play";x.log=[];x.ends=Date.now()+x.time*1000})};
   if($("ohit"))$("ohit").onclick=()=>oMark(s.i,true);
   if($("opass"))$("opass").onclick=()=>oMark(s.i,false);
@@ -850,11 +865,13 @@ function oRender(){
 }
 function app_q(sel){return Array.from(document.querySelectorAll(sel))}
 function onlineBoot(){
-  oOnlineBox(); if(!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), saved=Online.lsGet("room_forehead",null), code=/^[A-Z]{5}$/.test(h)?h:saved; if(!code)return;
+  oOnlineBox(); if(!Online.ready())return; const h=(location.hash||"").replace("#","").toUpperCase(), explicit=/^[A-Z]{5}$/.test(h); if(!explicit&&new URLSearchParams(location.search).get("fresh")==="1")return;
+  const saved=Online.lsGet("room_forehead",null), code=explicit?h:saved; if(!code)return;
   const r=new Online.Room("forehead"); r.join(code).then(()=>{if(r.me()){room=r;room.on(oRender);Online.setHash(room.code);oRender()}else Online.lsSet("room_forehead",null)}).catch(()=>Online.lsSet("room_forehead",null));
 }
 
 renderGrid();
+dessieForehead("intro","intro");
 onlineBoot();
 $("packCount").textContent="Pick a pack · "+P.length+" packs, "+P[0].w.length.toLocaleString()+" cards";
 try{if(/github\.io$/.test(location.hostname)||location.protocol==="file:")document.getElementById("backLink").hidden=false}catch(e){}

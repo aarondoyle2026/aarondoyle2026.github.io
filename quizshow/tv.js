@@ -748,6 +748,7 @@
   $("cSound").onclick = function () { OPT.sound = (OPT.sound + 1) % 4; setCtl(); ac(); SFX.right(); };
   $("cFull").onclick = function () { var d = document.documentElement; if (d.requestFullscreen) { d.requestFullscreen(); } else if (d.webkitRequestFullscreen) { d.webkitRequestFullscreen(); } };
   $("cNew").onclick = function () { if (S && S.ph !== "lobby") { toLobby(); } };
+  $("cGames").onclick = function () { stopVoice(); location.href = "../games/" + (/[?&]app=1/.test(location.search) || window.AndroidTTS ? "?app=1" : ""); };
   setCtl();
   function primary() {
     if (!$("start").classList.contains("hidden")) { openStudio(false); return; }

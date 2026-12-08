@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['quizshow/lines.js', 'quizshow/voice/spoken.json', 'quizshow/voice/build.js', 'quizshow/voice/catalog.js', 'quizshow/voice/config.json']
+    paths: ['quizshow/lines.js', 'quizshow/voice/spoken.json', 'quizshow/voice/build.js', 'quizshow/voice/catalog.js', 'quizshow/voice/config.json', 'games/dessie/lines.json']
 permissions:
   contents: write
   pages: write
@@ -18,14 +18,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: Check voice generation and playback
-        run: node --test quizshow/voice/*.test.js
+        run: node --test quizshow/voice/*.test.js games/dessie/*.test.js
       - name: Record new or changed lines with ElevenLabs
         id: record
         continue-on-error: true
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ vars.ELEVENLABS_VOICE_ID }}
-          ELEVENLABS_MODEL: ${{ vars.ELEVENLABS_MODEL }}
+        # Keep the published recordings and future builds on the checked-in voice/model.
         run: node quizshow/voice/build.js
       - name: Publish the clips to the site
         id: publish

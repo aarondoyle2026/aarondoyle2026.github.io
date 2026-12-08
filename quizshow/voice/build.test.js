@@ -167,13 +167,30 @@ test("imported clips from the shared catalog are reused and can publish without 
   for (const item of catalog.items) assert.equal(manifest(root).clips[item.t], item.file);
 });
 
-test("the full game catalog keeps all 117 name-free lines and the selected opening performance", () => {
-  const catalog = require("./catalog").load({ env: {} });
+test("the buzzer catalog keeps all 117 name-free lines and the selected opening performance", () => {
+  const catalog = require("./catalog").load({ env: {}, includeParty: false });
   assert.equal(catalog.items.length, 117);
   assert.ok(catalog.items.every(item => !/[{}]/.test(item.say)));
   assert.equal(catalog.items[0].say, "[dramatically] Hello, hello, HELLO and welcome to Hit the Buzzer! [mischievously] I'm your host, Dessie, and no, the hair is not a wig.");
   assert.ok(catalog.items.some(item => item.group === "wrong" && item.say.startsWith("[sarcastic]")));
   assert.ok(catalog.items.some(item => item.group === "round" && item.say.startsWith("[dramatically]")));
+});
+
+test("shared party cues extend the catalog without changing any of the original 117 prompts or filenames", () => {
+  const load = require("./catalog").load;
+  const original = load({ env: {}, includeParty: false }), combined = load({ env: {} });
+  assert.deepEqual(combined.items.slice(0, original.items.length), original.items);
+  const party = JSON.parse(fs.readFileSync(path.join(__dirname, "../../games/dessie/lines.json"), "utf8"));
+  const extra = Object.values(party).flatMap(group => Object.values(group));
+  assert.equal(extra.length, 64);
+  assert.equal(combined.items.length, 181);
+  for (const text of extra) {
+    const item = combined.items.find(x => x.t === text);
+    assert.ok(item, text);
+    assert.equal(item.spoken, text);
+    assert.match(item.group, /^party:/);
+    assert.ok(!/[{}]/.test(item.say));
+  }
 });
 
 test("new recordings have durations, cached runs retain them, and removed clips lose their metadata", t => {

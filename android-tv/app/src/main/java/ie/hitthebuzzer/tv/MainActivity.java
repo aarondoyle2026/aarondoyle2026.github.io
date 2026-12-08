@@ -12,20 +12,22 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
+import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.util.Locale;
 
-/* Hit the Buzzer! for Android TV / Google TV.
-   Shows the live game page full screen and gives it the TV's own voice for Dessie. */
+/* Dessie's Game Night for Android TV / Google TV.
+   Loads the shared live menu and provides the TV's fallback voice for Dessie. */
 public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
-    static final String URL = "https://aarondoyle2026.github.io/quizshow/?app=1";
+    static final String URL = "https://aarondoyle2026.github.io/games/?app=1";
     WebView web;
     TextToSpeech tts;
     volatile boolean ttsReady = false;
     int uttN = 0;
     long lastBack = 0;
+    boolean backPending = false;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -47,7 +49,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             @Override
             public void onReceivedError(WebView v, int code, String desc, String failing) {
                 v.loadData("<html><body style='background:#120f2a;color:#fff;font-family:sans-serif;text-align:center;padding-top:20vh'>"
-                    + "<h1 style='color:#ffd23f'>Hit the Buzzer!</h1><h2>Can't reach the internet.</h2><p style='font-size:24px'>Check the Wi-Fi, then press OK to try again.</p></body></html>", "text/html", "utf-8");
+                    + "<h1 style='color:#ffd23f'>Dessie's Game Night</h1><h2>Can't reach the internet.</h2><p style='font-size:24px'>Check the Wi-Fi, then press OK to try again.</p></body></html>", "text/html", "utf-8");
             }
         });
         web.addJavascriptInterface(new Bridge(), "AndroidTTS");
@@ -103,7 +105,26 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     void press(String key) {
-        web.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'" + key + "',code:'" + key + "',bubbles:true}))", null);
+        web.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'" + key + "',code:'" + key + "',bubbles:true,cancelable:true}))", null);
+    }
+
+    void leaveMenu() {
+        long now = System.currentTimeMillis();
+        if (now - lastBack < 2500) { finish(); }
+        else { lastBack = now; Toast.makeText(this, "Press Back again to leave Game Night", Toast.LENGTH_SHORT).show(); }
+    }
+
+    void goBack() {
+        if (backPending || isFinishing()) { return; }
+        backPending = true;
+        web.evaluateJavascript("!!(window.DessieRemote && window.DessieRemote.back())", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String handled) {
+                backPending = false;
+                if (isFinishing()) { return; }
+                if ("true".equals(handled)) { lastBack = 0; }
+                else { leaveMenu(); }
+            }
+        });
     }
 
     @Override
@@ -117,11 +138,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             }
             return true;
         }
+        String arrow = k == KeyEvent.KEYCODE_DPAD_UP ? "ArrowUp" : k == KeyEvent.KEYCODE_DPAD_DOWN ? "ArrowDown"
+            : k == KeyEvent.KEYCODE_DPAD_LEFT ? "ArrowLeft" : k == KeyEvent.KEYCODE_DPAD_RIGHT ? "ArrowRight" : null;
+        if (arrow != null) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) { press(arrow); }
+            return true;
+        }
         if (k == KeyEvent.KEYCODE_BACK) {
-            if (e.getAction() == KeyEvent.ACTION_UP) {
-                long now = System.currentTimeMillis();
-                if (now - lastBack < 2500) { finish(); } else { lastBack = now; Toast.makeText(this, "Press Back again to leave the game", Toast.LENGTH_SHORT).show(); }
-            }
+            if (e.getAction() == KeyEvent.ACTION_UP) { goBack(); }
             return true;
         }
         return super.dispatchKeyEvent(e);

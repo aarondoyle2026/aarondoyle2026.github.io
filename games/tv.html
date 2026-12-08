@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171033">
+<title>Dessie on TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dessie/shell.css">
+</head>
+<body data-dessie-view="tv" data-dessie-menu="./">
+<script src="dessie/host.js" data-dessie-game="hub"></script>
+<div class="tv-shell">
+  <header class="tv-header"><a class="night-brand" href="./"><span class="brand-star" aria-hidden="true">✦</span> DESSIE'S <b>GAME NIGHT</b></a><a class="back-menu" id="back-menu" href="./">← Choose another game</a></header>
+  <main>
+    <h1 class="tv-title" id="game-title">Dessie on TV</h1>
+    <p class="tv-subtitle" id="game-description">Dessie and the scoreboard on the big screen. Game controls stay on your phones.</p>
+    <div id="tv-setup" class="tv-setup">
+      <section class="setup-panel">
+        <h2 class="step-heading"><span class="step-number">1</span> Start a room on your phone</h2>
+        <p>Scan this code. In the game, choose <b>Play online</b>, enter your name and <b>Create room</b>.</p>
+        <div class="qr-link" id="setup-qr" aria-label="QR code to open the game on your phone"></div>
+        <a class="phone-link" id="setup-phone-link" href="#" target="_blank" rel="noopener">Open on your phone</a>
+        <p class="setup-detail">The first phone is the game host. Other players can join after the room is created. Start a new room for each game.</p>
+      </section>
+      <section class="setup-panel">
+        <h2 class="step-heading"><span class="step-number">2</span> Connect the TV</h2>
+        <p>Enter the <b>five-letter room code</b> shown on the host's phone. Use your remote to pick letters below, or type the code.</p>
+        <form class="code-form" id="code-form"><label for="room-code" class="sr-only">Five-letter room code</label><input id="room-code" class="code-input" maxlength="5" pattern="[A-Za-z]{5}" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCDE" aria-describedby="connect-status"><button class="night-btn" id="connect-button" type="submit">Connect</button></form>
+        <div id="code-keypad" class="keypad" role="group" aria-label="Room code remote keyboard"></div>
+        <p class="status-message" id="connect-status" role="status" aria-live="polite">Waiting for a room code.</p>
+        <p class="setup-detail">Use the players' phones to start and control the game. This screen follows the room without taking a player place.</p>
+      </section>
+    </div>
+    <section id="tv-live" hidden aria-label="Live game progress">
+      <div class="live-layout">
+        <div class="stage-panel">
+          <div class="live-topline"><span class="connection-badge" id="live-connection" role="status">Connected</span><span class="room-badge">ROOM <b id="live-code"></b></span></div>
+          <h2 class="live-title" id="live-title">Ready when you are</h2>
+          <span class="live-phase" id="live-phase"></span>
+          <p class="live-summary" id="live-summary"></p>
+          <div class="live-timer" id="live-timer" aria-label="Time remaining" hidden></div>
+          <div class="score-grid" id="live-scores" aria-label="Scores"></div>
+          <p class="private-note">Private clues, cards and roles stay on the players' devices.</p>
+        </div>
+        <aside class="live-phone-panel"><h3>Join the room</h3><div class="qr-link" id="live-qr" aria-label="QR code for players to join this room"></div><a id="live-phone-link" class="phone-link" href="#" target="_blank" rel="noopener">Open the game</a><p>The host's phone controls the game.</p><button class="night-btn secondary" id="disconnect-button" type="button">Connect a different room</button></aside>
+      </div>
+    </section>
+    <div class="tv-host-slot" data-dessie-host-slot></div>
+    <p class="tv-bottom-note">Dessie introduces the game and comments between turns. During timed guessing, he leaves you to it.</p>
+  </main>
+</div>
+<noscript>This TV view needs JavaScript. Enable it and reload the page.</noscript>
+<script src="online-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="dessie/vendor/qrcode.min.js"></script>
+<script src="dessie/games.js"></script>
+<script src="dessie/thirty.js"></script>
+<script src="dessie/forehead.js"></script>
+<script src="dessie/quiz.js"></script>
+<script src="dessie/harbour.js"></script>
+<script src="dessie/shower.js"></script>
+<script src="dessie/spoofer.js"></script>
+<script src="dessie/tv.js"></script>
+<script src="dessie/remote.js"></script>
+</body>
+</html>

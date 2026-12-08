@@ -227,6 +227,8 @@ h1 span{color:var(--x-gold)}
 </style>
 </head>
 <body>
+<script src="dessie/harbour.js"></script>
+<script src="dessie/host.js" data-dessie-game="harbour"></script>
 
 
 <main id="app"></main>
@@ -724,7 +726,7 @@ function renderSetup(){
     const names=cfg.players.map((p,i)=>p.name.trim()||`Player ${i+1}`);
     if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){err="Two players have the same name.";return renderSetup()}
     err=""; beep(1,.01);
-    G={players:cfg.players.map((p,i)=>({name:names[i],char:p.char,color:COLORS[i],cash:cfg.cash,pos:0,jail:0,free:0,out:false})),
+    G={dessieStarted:Date.now(),players:cfg.players.map((p,i)=>({name:names[i],char:p.char,color:COLORS[i],cash:cfg.cash,pos:0,jail:0,free:0,out:false})),
        own:{},turn:0,dice:[3,4],dbl:0,phase:"roll",msg:`${names[0]} to roll first.`,tide:shuffle(TIDE.map((_,i)=>i)),town:shuffle(TOWN.map((_,i)=>i)),pot:0,fp:cfg.freeParking,log:[],over:false,debt:null};
     disp=null; save(); render();
   };
@@ -1147,7 +1149,7 @@ function renderLobby(){
     app.querySelectorAll("#lfp button").forEach(b=>b.onclick=()=>{G.fp=b.dataset.v==="1";save();render()});
     $("lstart").onclick=()=>{
       G.players=G.players.map(q=>Object.assign(q,{cash:G.cash,pos:0,jail:0,free:0,out:false}));
-      Object.assign(G,{phase:"roll",own:{},turn:0,dice:[3,4],dbl:0,msg:`${G.players[0].name} to roll first.`,tide:shuffle(TIDE.map((_,i)=>i)),town:shuffle(TOWN.map((_,i)=>i)),pot:0,log:[],over:false,debt:null,offer:null,card:null});
+      Object.assign(G,{dessieStarted:Date.now(),rollSeq:0,phase:"roll",own:{},turn:0,dice:[3,4],dbl:0,msg:`${G.players[0].name} to roll first.`,tide:shuffle(TIDE.map((_,i)=>i)),town:shuffle(TOWN.map((_,i)=>i)),pot:0,log:[],over:false,debt:null,offer:null,card:null});
       disp=null; beep(1,.01); save(); render();
     };
   }
@@ -1172,9 +1174,36 @@ function acceptOffer(){
   o.give.forEach(i=>own(i).o=o.to); o.get.forEach(i=>own(i).o=o.from); F.cash+=o.tc-o.gc; T.cash+=o.gc-o.tc;
   log(`${F.name} and ${T.name} did a deal.`); G.offer=null; beep(990,.15,"triangle"); toast("Deal done!"); save(); render();
 }
+/* ---------- Dessie public hosting ---------- */
+const dessieHasCode=/^#[A-Za-z]{5}$/.test(location.hash);
+const dessieFreshEntry=/(?:\?|&)fresh=1(?:&|$)/.test(location.search)&&!dessieHasCode;
+let dessieRole=null, dessieLastKey="", dessieIntroduced=false, dessieLocalState=null, dessieLocalRun=0;
+function dessieCue(state,speaker,type,timed,code){
+  const api=window.DessieHost, project=window.DessieAdapters&&window.DessieAdapters.harbour;
+  if(!api||!project)return;
+  speaker=!!speaker;
+  if(dessieRole!==speaker){dessieRole=speaker;if(api.setSpeaker)api.setSpeaker(speaker)}
+  if(!code&&state&&state!==dessieLocalState){dessieLocalState=state;dessieLocalRun++}
+  const view=project(state||{}), quiet=typeof timed==="boolean"?timed:!!view.timed;
+  const key=["harbour",code||"local-"+dessieLocalRun,view.key,type||view.cue,quiet?"timed":"open"].join(":");
+  if(key===dessieLastKey)return;dessieLastKey=key;
+  api.event({game:"harbour",type:type||view.cue,key,detail:view.summary||"",speaker,timed:quiet});
+}
+function dessieSetup(){
+  if(!dessieIntroduced){dessieIntroduced=true;dessieCue(null,!dessieHasCode,"intro");dessieCue(null,!dessieHasCode,"rules")}
+  else dessieCue(null,!/^#[A-Za-z]{5}$/.test(location.hash),"lobby");
+}
+const dessieRenderSetup=renderSetup;
+renderSetup=function(){const result=dessieRenderSetup.apply(this,arguments);dessieSetup();return result};
+const dessieRender=render;
+render=function(){const result=dessieRender.apply(this,arguments);if(G)dessieCue(G,G.online?G.host===myId:true,undefined,undefined,G.online?G.code:"");return result};
+const dessieRenderLobby=renderLobby;
+renderLobby=function(){const result=dessieRenderLobby.apply(this,arguments);if(G)dessieCue(G,G.host===myId,"lobby",false,G.code);return result};
+/* ---------- End Dessie public hosting ---------- */
+
 (function boot(){
   const h=(location.hash||"").replace("#","").toUpperCase();
-  if(onlineReady()&&G&&G.online&&(!h||h===G.code)){joinRoom(G.code).catch(()=>{G=null;renderSetup()});return}
+  if(!dessieFreshEntry&&onlineReady()&&G&&G.online&&(!h||h===G.code)){joinRoom(G.code).catch(()=>{G=null;renderSetup()});return}
   if(G&&G.online&&!onlineReady())G=null;
   renderSetup();
 })();

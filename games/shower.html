@@ -142,6 +142,8 @@ mark{background:var(--x-gold);color:#0b0f17}
 </style>
 </head>
 <body>
+<script src="dessie/shower.js"></script>
+<script src="dessie/host.js" data-dessie-game="shower"></script>
 
 
 <main id="app"></main>
@@ -534,7 +536,7 @@ function startGame(){
   setupErr=""; beep(1,.01);
   const players=names.map(n=>({name:n,score:0,hand:[],bot:false}));
   if(cfg.bot)players.push({name:BOT,score:0,hand:[],bot:true});
-  G={players,target:cfg.target,custom:cfg.custom,round:0,czar:-1,bdeck:shuffle(BLACK.map((_,i)=>i)),wdeck:shuffle(WHITE.map((_,i)=>i)),black:null,order:[],cur:0,subs:{},judge:[],phase:"intro",last:null};
+  G={dessieStarted:Date.now(),players,target:cfg.target,custom:cfg.custom,round:0,czar:-1,bdeck:shuffle(BLACK.map((_,i)=>i)),wdeck:shuffle(WHITE.map((_,i)=>i)),black:null,order:[],cur:0,subs:{},judge:[],phase:"intro",last:null};
   nextRound();
 }
 function drawWhite(){
@@ -680,7 +682,7 @@ const myId=()=>Online.myId;
 function oPlayer(s,id){return (s.players||[]).find(p=>p.id===id)}
 function oFill(s,p){while(p.hand.length<7){if(!s.wdeck||!s.wdeck.length){const held=new Set(s.players.flatMap(q=>q.hand));s.wdeck=shuffle(WHITE.map((_,i)=>i).filter(i=>!held.has(i)))}p.hand.push(s.wdeck.pop())}}
 function oBlack(s){if(!s.bdeck||!s.bdeck.length)s.bdeck=shuffle(BLACK.map((_,i)=>i));return s.bdeck.pop()}
-function oNewRound(s){s.round=(s.round||0)+1;s.czar=((s.czar==null?-1:s.czar)+1)%s.players.length;s.black=oBlack(s);s.subs={};s.judge=null;s.phase="choose";s.players.forEach(p=>oFill(s,p))}
+function oNewRound(s){if(!s.round)s.dessieStarted=Date.now();s.round=(s.round||0)+1;s.czar=((s.czar==null?-1:s.czar)+1)%s.players.length;s.black=oBlack(s);s.subs={};s.judge=null;s.phase="choose";s.players.forEach(p=>oFill(s,p))}
 function oMaybeJudge(s){const need=s.players.filter((p,i)=>i!==s.czar).map(p=>p.id);if(need.length&&need.every(id=>s.subs[id])){s.phase="judge";s.judge=shuffle(Object.keys(s.subs))}}
 async function oCreate(name){room=new Online.Room("shower");room.on(oRender);await room.create({phase:"lobby",players:[],target:cfg.target,custom:cfg.custom,round:0});await room.addMe(name,{score:0,hand:[]});Online.setHash(room.code)}
 async function oJoin(code,name){room=new Online.Room("shower");room.on(oRender);await room.join(code);
@@ -765,13 +767,40 @@ function oRender(){
   }
 }
 function onlineBoot(){
-  if(!Online.ready())return false;
+  if(dessieFreshEntry||!Online.ready())return false;
   const h=(location.hash||"").replace("#","").toUpperCase(), saved=Online.lsGet("room_shower",null), code=/^[A-Z]{5}$/.test(h)?h:saved;
   if(!code)return false;
   const r=new Online.Room("shower");
   r.join(code).then(()=>{ if(r.me()){room=r;room.on(oRender);Online.setHash(room.code);oRender()} else {Online.lsSet("room_shower",null);r.leave&&r.leave();renderSetup()} }).catch(()=>{Online.lsSet("room_shower",null)});
   return false;
 }
+
+/* ---------- Dessie public hosting ---------- */
+const dessieHasCode=/^#[A-Za-z]{5}$/.test(location.hash);
+const dessieFreshEntry=/(?:\?|&)fresh=1(?:&|$)/.test(location.search)&&!dessieHasCode;
+let dessieRole=null, dessieLastKey="", dessieIntroduced=false, dessieLocalState=null, dessieLocalRun=0;
+function dessieCue(state,speaker,type,timed,code){
+  const api=window.DessieHost, project=window.DessieAdapters&&window.DessieAdapters.shower;
+  if(!api||!project)return;
+  speaker=!!speaker;
+  if(dessieRole!==speaker){dessieRole=speaker;if(api.setSpeaker)api.setSpeaker(speaker)}
+  if(!code&&state&&state!==dessieLocalState){dessieLocalState=state;dessieLocalRun++}
+  const view=project(state||{}), quiet=typeof timed==="boolean"?timed:!!view.timed;
+  const key=["shower",code||"local-"+dessieLocalRun,view.key,type||view.cue,quiet?"timed":"open"].join(":");
+  if(key===dessieLastKey)return;dessieLastKey=key;
+  api.event({game:"shower",type:type||view.cue,key,detail:view.summary||"",speaker,timed:quiet});
+}
+function dessieSetup(){
+  if(!dessieIntroduced){dessieIntroduced=true;dessieCue(null,!dessieHasCode,"intro");dessieCue(null,!dessieHasCode,"rules")}
+  else dessieCue(null,!/^#[A-Za-z]{5}$/.test(location.hash),"lobby");
+}
+const dessieRenderSetup=renderSetup;
+renderSetup=function(){const result=dessieRenderSetup.apply(this,arguments);dessieSetup();return result};
+const dessieRender=render;
+render=function(){const result=dessieRender.apply(this,arguments);if(G)dessieCue(G,true);return result};
+const dessieOnlineRender=oRender;
+oRender=function(){const result=dessieOnlineRender.apply(this,arguments);if(room&&room.state)dessieCue(room.state,room.isHost(),undefined,undefined,room.code);return result};
+/* ---------- End Dessie public hosting ---------- */
 
 renderSetup();
 onlineBoot();
