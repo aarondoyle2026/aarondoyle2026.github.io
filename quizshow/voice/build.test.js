@@ -58,7 +58,7 @@ test("missing configuration fails with the exact repository settings needed", t 
   assert.equal(result.status, 1);
   assert.equal(result.calls, 0);
   assert.match(result.stderr, /ELEVENLABS_API_KEY repository Actions secret/);
-  assert.match(result.stderr, /ELEVENLABS_VOICE_ID repository Actions variable/);
+  assert.match(result.stderr, /voice and model in voice\/config\.json/);
   assert.equal(fs.existsSync(path.join(root, "voice/manifest.json")), false);
 });
 
