@@ -136,7 +136,7 @@ test("the selected voice and expressive model persist from config when Actions v
   fs.copyFileSync(path.join(__dirname, "config.json"), path.join(root, "voice/config.json"));
   const result = run(root, [], { ELEVENLABS_VOICE_ID: "", ELEVENLABS_MODEL: "" });
   assert.equal(result.status, 0);
-  assert.equal(manifest(root).voice, "zhqwEJnIn9nJv0L8nUkS");
+  assert.equal(manifest(root).voice, JSON.parse(fs.readFileSync(path.join(root, "voice/config.json"), "utf8")).voice);
   assert.equal(manifest(root).model, "eleven_v4");
   const requests = JSON.parse(fs.readFileSync(path.join(root, "requests.json"), "utf8"));
   assert.match(requests[0].body.text, /^\[warmly\] One\./);
