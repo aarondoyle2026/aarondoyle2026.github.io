@@ -21,8 +21,8 @@ function hooks(slug, overrides = {}) {
 test('all four games load the host early and inline game scripts parse', () => {
   for (const slug of slugs) {
     const html = source(slug);
-    assert.ok(html.indexOf('src="dessie/host.js"') > html.indexOf('<body>'));
-    assert.ok(html.indexOf('src="dessie/host.js"') < html.indexOf('/* ===== Games Press online layer'));
+    assert.ok(html.indexOf('src="dessie/host.js') > html.indexOf('<body>'));
+    assert.ok(html.indexOf('src="dessie/host.js') < html.indexOf('/* ===== Games Press online layer'));
     assert.match(html, new RegExp('data-dessie-game="' + slug + '"'));
     for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) if (script[1].trim()) new vm.Script(script[1]);
   }

@@ -19,14 +19,25 @@ function node(tag = "DIV") {
     fire(type, event = {}) { for (const fn of handlers[type] || []) fn({ target: this, ...event }); }
   };
 }
-function harness({ search = "", clips = true, rejectAudio = false } = {}) {
+function harness({ search = "", clips = true, rejectAudio = false, externalActors = 0, deferEngine = false } = {}) {
   const doc = node(), win = node(), played = [], spoken = [], timers = new Map(), storage = {};
   let serial = 0, panel, cancelled = 0;
+  const actorCalls = [], actors = [], externals = Array.from({ length: externalActors }, () => node()), scripts = [];
   const firstText = allLines.thirty.intro;
   doc.currentScript = { src: "https://example.test/games/dessie/host.js", getAttribute: name => name === "data-dessie-game" ? "thirty" : null };
   doc.readyState = "loading"; doc.head = node(); doc.body = node();
   doc.createElement = tag => { const el = node(tag); if (tag === "aside") panel = el; return el; };
   doc.querySelector = () => null;
+  doc.querySelectorAll = () => externals;
+  doc.head.appendChild = el => { scripts.push(el); };
+  function installEngine() {
+    win.Dessie2D = { mount(box) {
+      if (box.dessieActor) return true;
+      const actor = { calls: [], box };
+      for (const method of ["setCue", "setTalking", "setAudio", "setLevel", "pause", "resume", "destroy"]) actor[method] = value => { actor.calls.push({ method, value }); actorCalls.push({ actor, method, value }); if (method === "destroy") delete box.dessieActor; };
+      box.dessieActor = actor; actors.push(actor); return true;
+    } };
+  }
   const manifest = { clips: {}, durations: {} };
   if (clips) for (const [i, text] of Object.values(allLines.thirty).entries()) {
     const file = (i + 1).toString(16).padStart(16, "0") + ".mp3";
@@ -48,11 +59,13 @@ function harness({ search = "", clips = true, rejectAudio = false } = {}) {
   Object.assign(win, {
     Audio, SpeechSynthesisUtterance: context.SpeechSynthesisUtterance,
     speechSynthesis: { cancel() { cancelled++; }, speak: utterance => spoken.push(utterance) },
-    Dessie2D: { mount() {} }
+
   });
+  if (!deferEngine) installEngine();
   vm.createContext(context); vm.runInContext(source, context);
   return {
-    api: win.DessieHost, doc, win, played, spoken, storage, timers, firstText,
+    api: win.DessieHost, doc, win, played, spoken, storage, timers, firstText, actors, actorCalls, externals,
+    loadEngine() { installEngine(); scripts.find(el => el.src && el.src.includes("dessie2d.js")).onload(); },
     get panel() { return panel; }, get caption() { return panel.children[".dh-caption"]; },
     get voice() { return panel.children[".dh-voice"]; }, get cancelled() { return cancelled; },
     async ready() { for (let i = 0; i < 10; i++) await Promise.resolve(); doc.fire("DOMContentLoaded"); },
@@ -121,4 +134,86 @@ test("missing and rejected recordings fall back to device speech once, while dup
 test("starting a timed phase before assets load prevents stale introduction playback", async () => {
   const h = harness(); h.api.event({ type: "intro", key: "start" }); h.api.event({ type: "turn", key: "live", timed: true });
   await h.ready(); h.unlock(); assert.equal(h.played.length, 0); assert.equal(h.panel.hidden, true);
+});
+
+
+test("all visible host figures perform public cues while muted, without pretending to speak", async () => {
+  const h = harness({ search: "?quiet=1", externalActors: 2 });
+  h.api.event({ type: "intro", key: "welcome", detail: "PRIVATE_WORD" });
+  await h.ready();
+  assert.equal(h.actors.length, 3);
+  assert.equal(h.panel.classList.contains("dh-external"), true);
+  for (const actor of h.actors) {
+    assert.ok(actor.calls.some(call => call.method === "setCue" && call.value === "intro"));
+    assert.equal(actor.calls.some(call => call.method === "setTalking" && call.value === true), false);
+    assert.equal(JSON.stringify(actor.calls.map(call => call.value)).includes("PRIVATE_WORD"), false);
+  }
+  assert.equal(h.played.length, 0);
+});
+
+test("the mouth starts on actual clip playback and closes while stalled and after completion", async () => {
+  const h = harness({ externalActors: 1 }); await h.ready(); h.unlock();
+  h.api.event({ type: "ready", key: "ready" });
+  const clip = h.played[0], actor = h.actors[0];
+  assert.equal(actor.calls.some(call => call.method === "setTalking" && call.value === true), false);
+  clip.onplaying();
+  assert.equal(actor.calls.at(-1).method, "setTalking"); assert.equal(actor.calls.at(-1).value, true);
+  assert.ok(actor.calls.some(call => call.method === "setAudio" && call.value === clip));
+  clip.onwaiting(); assert.equal(actor.calls.at(-1).value, false);
+  clip.onplaying(); clip.onended();
+  assert.equal(actor.calls.at(-1).method, "setTalking"); assert.equal(actor.calls.at(-1).value, false);
+});
+
+test("timed play freezes and hides large figures, and a late playing event cannot restart them", async () => {
+  const h = harness({ externalActors: 1 }); await h.ready(); h.unlock();
+  h.api.event({ type: "ready", key: "ready" });
+  const late = h.played[0].onplaying;
+  h.api.event({ type: "turn", key: "active", timed: true });
+  assert.equal(h.externals[0].hidden, true);
+  const count = h.actorCalls.length; late(); assert.equal(h.actorCalls.length, count);
+  assert.ok(h.actors.every(actor => actor.calls.some(call => call.method === "pause")));
+  h.api.event({ type: "timeup", key: "expired" });
+  assert.equal(h.externals[0].hidden, false);
+  assert.ok(h.actors.every(actor => actor.calls.some(call => call.method === "resume")));
+});
+
+test("a late animation engine receives only the current public cue and timed state", async () => {
+  const h = harness({ externalActors: 1, deferEngine: true }); await h.ready();
+  h.api.event({ type: "intro", key: "old" });
+  h.api.event({ type: "winner", key: "current" });
+  h.loadEngine();
+  assert.equal(h.actors.length, 2);
+  assert.ok(h.actors.every(actor => actor.calls.some(call => call.method === "setCue" && call.value === "winner")));
+  assert.equal(h.actorCalls.some(call => call.method === "setCue" && call.value === "intro"), false);
+});
+
+test("device speech starts animation on its start event and cancellation fences late callbacks", async () => {
+  const h = harness({ clips: false }); await h.ready(); h.unlock();
+  h.api.event({ type: "ready", key: "voice" });
+  const utterance = h.spoken[0];
+  assert.equal(h.actorCalls.some(call => call.method === "setTalking" && call.value === true), false);
+  utterance.onstart();
+  assert.equal(h.actorCalls.at(-1).value, true);
+  h.api.event({ type: "turn", key: "active", timed: true });
+  const count = h.actorCalls.length; utterance.onstart(); assert.equal(h.actorCalls.length, count);
+});
+
+test("page departure destroys every mounted figure and closes current mouth motion", async () => {
+  const h = harness({ externalActors: 2 }); await h.ready(); h.unlock();
+  h.api.event({ type: "ready", key: "voice" }); h.played[0].onplaying();
+  h.win.fire("pagehide");
+  assert.equal(h.actorCalls.filter(call => call.method === "destroy").length, 3);
+  assert.equal(h.played[0].paused, true);
+});
+
+
+test("returning through the browser cache remounts idle figures without replaying old speech", async () => {
+  const h = harness({ externalActors: 1 }); await h.ready(); h.unlock();
+  h.api.event({ type: "winner", key: "old-win" }); h.played[0].onplaying();
+  h.win.fire("pagehide");
+  const before = h.actors.length, count = h.played.length;
+  h.win.fire("pageshow", { persisted: true });
+  assert.equal(h.actors.length, before + 2);
+  assert.equal(h.played.length, count);
+  assert.equal(h.actors.slice(before).some(actor => actor.calls.some(call => call.method === "setCue" && call.value === "winner")), false);
 });

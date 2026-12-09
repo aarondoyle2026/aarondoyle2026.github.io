@@ -130,8 +130,8 @@
       var u = new SpeechSynthesisUtterance(text), started = false, used = VOICE;
       if (used) { u.voice = used; u.lang = used.lang; } else { u.lang = "en-GB"; }
       u.rate = 1.05; u.pitch = 1.05; u.volume = LVL[OPT.voice];
-      u.onstart = function () { started = true; };
-      u.onend = function () { clearTimeout(talkT); talking(false); LIVEU.shift(); };
+      u.onstart = function () { started = true; if (S && S.msg === text) { talking(true); } };
+      u.onend = function () { if (S && S.msg === text) { clearTimeout(talkT); talking(false); } LIVEU.shift(); };
       u.onerror = function (e) { if (!started && e && e.error !== "interrupted" && e.error !== "canceled" && tries < 1) { if (used) { BADV[used.name] = 1; pickVoice(); } speak(text, tries + 1); } };
       LIVEU.push(u); if (LIVEU.length > 4) { LIVEU.shift(); }
       try { if (ss.paused) { ss.resume(); } ss.speak(u); } catch (e) {}
@@ -140,7 +140,7 @@
     }, 80);
   }
   window.__ttsDone = function () { clearTimeout(talkT); talking(false); };
-  function stopVoice() { clearTimeout(sayT); stopClips(); if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
+  function stopVoice() { clearTimeout(sayT); stopClips(); talking(false); if (window.speechSynthesis) { window.speechSynthesis.cancel(); } if (window.AndroidTTS) { try { window.AndroidTTS.stop(); } catch (e) {} } }
   function hostEl() { return $("host").querySelector(".host"); }
 
   /* ---------- Dessie on the move ---------- */
@@ -193,9 +193,9 @@
     h.classList.remove("laugh", "smug", "shock", "sad"); clearTimeout(moodT);
     if (m) { h.classList.add(m); moodT = setTimeout(function () { h.classList.remove(m); }, 2600); }
   }
-  function talking(on) { var h = hostEl(); if (h) { h.classList.toggle("talk", !!on); } }
+  function talking(on) { var h = hostEl(), box = $("host"); if (h) { h.classList.toggle("talk", !!on); } if (box && box.dessieActor) { box.dessieActor.setTalking(!!on); } }
   /* ---------- Dessie's recorded voice (voice/manifest.json, made by the "Build Dessie voice" job) ---------- */
-  var VCLIPS = null, VDUR = {}, VMATCH = [], VRAW = {}, VSRC = null, VGAIN = null, VTOK = 0;
+  var VCLIPS = null, VDUR = {}, VMATCH = [], VRAW = {}, VSRC = null, VGAIN = null, VTOK = 0, VLEVEL = null;
   function reEsc(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
   (function loadVoice() {
     try {
@@ -244,20 +244,40 @@
     /* Match playback's 180ms clip gaps and allow a short fetch/decode margin. */
     return Math.max(minimum, Math.ceil(seconds * 1000) + (clips.length - 1) * 180 + 500);
   }
-  function stopClips() { VTOK++; if (VSRC) { try { VSRC.onended = null; VSRC.stop(); } catch (e) {} VSRC = null; } }
+  function clipMotionStop() {
+    clearInterval(VLEVEL); VLEVEL = null;
+    var box = $("host");
+    if (box && box.dessieActor) { box.dessieActor.setLevel(null); }
+    talking(false);
+  }
+  function clipMotionStart(context, buffer, source, token) {
+    clipMotionStop(); talking(true);
+    var box = $("host"), actor = box && box.dessieActor;
+    // Use this clip's own decoded samples, so music and sound effects do not move his mouth.
+    if (!actor || !buffer.getChannelData || typeof context.currentTime !== "number") { return; }
+    var samples = buffer.getChannelData(0), rate = buffer.sampleRate, started = context.currentTime;
+    if (!samples || !rate) { return; }
+    VLEVEL = setInterval(function () {
+      if (token !== VTOK || VSRC !== source) { clipMotionStop(); return; }
+      var offset = Math.max(0, Math.floor((context.currentTime - started) * rate)), sum = 0, count = 0;
+      for (var i = 0; i < 128 && offset + i * 8 < samples.length; i++) { var value = samples[offset + i * 8]; sum += value * value; count++; }
+      actor.setLevel(count ? Math.min(1, Math.sqrt(sum / count) * 5) : 0);
+    }, 40);
+  }
+  function stopClips() { VTOK++; clipMotionStop(); if (VSRC) { try { VSRC.onended = null; VSRC.stop(); } catch (e) {} VSRC = null; } }
   function playClips(list, done, failed) {
     var a = ac(); if (!a) { return false; }
     if (!VGAIN) { VGAIN = a.createGain(); VGAIN.connect(a.destination); }
     VGAIN.gain.value = LVL[OPT.voice] * 1.1;
     var tok = ++VTOK, k = 0, buffers = [];
-    function fail() { if (tok === VTOK) { failed(); } }
+    function fail() { if (tok === VTOK) { clipMotionStop(); failed(); } }
     function next() {
       if (tok !== VTOK) { return; }
       if (k >= buffers.length) { done(); return; }
       try {
         var src = a.createBufferSource(); src.buffer = buffers[k++]; src.connect(VGAIN); VSRC = src;
-        src.onended = function () { if (VSRC === src) { VSRC = null; } setTimeout(next, 180); };
-        src.start(0);
+        src.onended = function () { if (tok !== VTOK || VSRC !== src) { return; } VSRC = null; clipMotionStop(); setTimeout(next, 180); };
+        src.start(0); clipMotionStart(a, src.buffer, src, tok);
       } catch (e) { VSRC = null; fail(); }
     }
     /* Check every clip before speaking, so a failed second clip falls back to the full line. */
@@ -282,7 +302,7 @@
     S.msg = text; mood(m);
     var b = $("bubble"), t = $("btext"), i = 0; b.classList.remove("hide"); clearInterval(typeI); t.textContent = "";
     typeI = setInterval(function () { i += 2; t.textContent = text.slice(0, i); if (i >= text.length) { clearInterval(typeI); } }, 28);
-    talking(true); clearTimeout(talkT);
+    talking(false); clearTimeout(talkT);
     var fallback = Math.max(1200, text.length * 62);
     stopVoice();
     var clips = OPT.voice ? clipsFor(text) : null, tok;
@@ -290,7 +310,7 @@
       if (tok !== VTOK) { return; }
       clearTimeout(talkT);
       if (OPT.voice && window.AndroidTTS) {
-        try { if (window.AndroidTTS.ready()) { window.AndroidTTS.speak(text.replace(/\bye\b/gi, "yeh"), 1.05, 1.0, LVL[OPT.voice]); talkT = setTimeout(function () { talking(false); }, fallback + 2500); return; } } catch (e) {}
+        try { if (window.AndroidTTS.ready()) { window.AndroidTTS.speak(text.replace(/\bye\b/gi, "yeh"), 1.05, 1.0, LVL[OPT.voice]); talking(true); talkT = setTimeout(function () { talking(false); }, fallback + 2500); return; } } catch (e) {}
       }
       if (OPT.voice && "speechSynthesis" in window) {
         speak(text.replace(/\bye\b/gi, "yeh"), 0);
@@ -755,6 +775,7 @@
     if (!S) { return; }
     if (S.ph === "lobby") { startGame(); } else if (S.ph === "over") { playAgain(); } else { skip(); }
   }
+  window.addEventListener("pagehide", function () { clearTimeout(talkT); stopVoice(); });
   document.addEventListener("keydown", function (e) {
     var k = e.key || "";
     if (k === "Enter" || k === " " || e.keyCode === 13) { e.preventDefault(); primary(); return; }

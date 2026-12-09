@@ -9,12 +9,13 @@ const source = fs.readFileSync(path.join(__dirname, '../tv.js'), 'utf8');
 const playback = source.slice(source.indexOf('  /* ---------- Dessie\'s recorded voice'), source.indexOf('  /* ---------- questions'));
 const cancellation = source.slice(source.indexOf('  function stopVoice()'), source.indexOf('  /* ---------- Dessie on the move'));
 function setup(manifest, failures = {}) {
-  const spoken = [], played = [], pending = [], timers = [], cleared = [];
+  const spoken = [], played = [], pending = [], timers = [], cleared = [], talks = [], motionLevels = [], intervals = new Map();
+  let intervalId = 0;
   const audio = {
-    destination: {},
+    destination: {}, currentTime: 0,
     createGain: () => ({ connect() {}, gain: {} }),
     decodeAudioData(raw, success, failure) {
-      if (failures.decode) failure(); else success({ file: Buffer.from(raw).toString('utf8').replace(/^voice\//, '') });
+      if (failures.decode) failure(); else success({ file: Buffer.from(raw).toString('utf8').replace(/^voice\//, ''), ...(failures.samples ? { getChannelData: () => failures.samples, sampleRate: 1000 } : {}) });
     },
     createBufferSource() {
       return { connect() {}, stop() {}, start() { played.push(this.buffer); pending.push(() => this.onended && this.onended()); } };
@@ -30,19 +31,19 @@ function setup(manifest, failures = {}) {
     this.response = Uint8Array.from(Buffer.from(this.url)).buffer;
     this.onload();
   };
-  const elements = { bubble: { classList: { remove() {} } }, btext: {} };
+  const elements = { bubble: { classList: { remove() {} } }, btext: {}, host: failures.samples ? { dessieActor: { setLevel: value => motionLevels.push(value) } } : null };
   const ctx = {
     XMLHttpRequest: XHR, Date, RegExp, Object, Math,
     ac: () => audio, LVL: [0, 1], OPT: { voice: 1 },
-    S: {}, mood() {}, talking() {}, $: id => elements[id],
+    S: {}, mood() {}, talking: on => talks.push(on), $: id => elements[id],
     typeI: null, talkT: null, sayT: 'pending-speech',
-    setInterval: () => 1, clearInterval() {},
+    setInterval(fn, ms) { const id = ++intervalId; intervals.set(id, { fn, ms }); return id; }, clearInterval(id) { intervals.delete(id); },
     setTimeout(fn, ms) { if (ms === 180) pending.push(fn); else timers.push({ fn, ms }); return 1; }, clearTimeout(id) { cleared.push(id); },
     window: { speechSynthesis: { cancel() {} } }, speak: text => spoken.push(text)
   };
   vm.createContext(ctx);
   vm.runInContext(cancellation + playback, ctx);
-  return { ctx, spoken, played, pending, timers, cleared, drain() { for (let guard = 0; pending.length && guard < 100; guard++) pending.shift()(); } };
+  return { ctx, spoken, played, pending, timers, cleared, talks, motionLevels, intervals, audio, drain() { for (let guard = 0; pending.length && guard < 100; guard++) pending.shift()(); } };
 }
 
 test('matches named lines and plays joined lines in order', () => {
@@ -244,4 +245,35 @@ test('the automatic sign-off waits for a long winner announcement to finish', ()
   assert.equal(h.ctx.S.msg, outro.t + ' ' + again.t);
   assert.deepEqual(h.played.slice(-2).map(buffer => buffer.file), [outro.file, again.file]);
   assert.deepEqual(h.spoken, []);
+});
+
+
+test('mouth motion follows the playing clip samples and stops cleanly between joined clips', () => {
+  const samples = new Float32Array(4000); samples.fill(0.1, 0, 1200);
+  const h = setup({ clips: { 'Well done!': 'first.mp3', 'Catch!': 'second.mp3' } }, { samples });
+  h.ctx.say('Well done! Catch!');
+  assert.equal(h.played.length, 1);
+  assert.equal(h.talks.at(-1), true);
+  const levelTick = [...h.intervals.values()].find(t => t.ms === 40);
+  assert.ok(levelTick);
+  levelTick.fn(); assert.ok(Math.abs(h.motionLevels.at(-1) - 0.5) < 0.00001);
+  h.audio.currentTime = 2; levelTick.fn(); assert.equal(h.motionLevels.at(-1), 0);
+  h.pending.shift()(); // First clip ended; the queued gap has not played the second yet.
+  assert.equal(h.talks.at(-1), false);
+  assert.equal([...h.intervals.values()].some(t => t.ms === 40), false);
+  h.drain(); assert.equal(h.played.length, 2);
+});
+
+test('muting or cancelling speech does not leave a talking mouth or a sample timer behind', () => {
+  const h = setup({ clips: { 'Catch!': 'catch.mp3' } }, { samples: new Float32Array(4000).fill(0.2) });
+  h.ctx.say('Catch!');
+  const oldTick = [...h.intervals.values()].find(t => t.ms === 40).fn;
+  h.ctx.stopVoice();
+  assert.equal(h.talks.at(-1), false);
+  assert.equal(h.motionLevels.at(-1), null);
+  assert.equal([...h.intervals.values()].some(t => t.ms === 40), false);
+  oldTick(); assert.equal(h.talks.at(-1), false);
+  h.ctx.OPT.voice = 0; const count = h.talks.filter(Boolean).length;
+  h.ctx.say('Silent caption.');
+  assert.equal(h.talks.filter(Boolean).length, count);
 });

@@ -7,10 +7,10 @@
 <title>Dessie on TV</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="dessie/shell.css">
+<link rel="stylesheet" href="dessie/shell.css?v=dessie-motion-1">
 </head>
 <body data-dessie-view="tv" data-dessie-menu="./">
-<script src="dessie/host.js" data-dessie-game="hub"></script>
+<script src="dessie/host.js?v=dessie-motion-1" data-dessie-game="hub"></script>
 <div class="tv-shell">
   <header class="tv-header"><a class="night-brand" href="./"><span class="brand-star" aria-hidden="true">✦</span> DESSIE'S <b>GAME NIGHT</b></a><a class="back-menu" id="back-menu" href="./">← Choose another game</a></header>
   <main>
@@ -20,7 +20,7 @@
       <section class="setup-panel">
         <h2 class="step-heading"><span class="step-number">1</span> Start a room on your phone</h2>
         <p>Scan this code. In the game, choose <b>Play online</b>, enter your name and <b>Create room</b>.</p>
-        <div class="qr-link" id="setup-qr" aria-label="QR code to open the game on your phone"></div>
+        <div class="setup-performance"><div class="qr-link" id="setup-qr" aria-label="QR code to open the game on your phone"></div><div class="setup-actor" data-dessie-actor data-face="left" aria-hidden="true"><svg class="host" xmlns="http://www.w3.org/2000/svg"></svg><img class="spr" src="../quizshow/host/main.webp" alt=""></div></div>
         <a class="phone-link" id="setup-phone-link" href="#" target="_blank" rel="noopener">Open on your phone</a>
         <p class="setup-detail">The first phone is the game host. Other players can join after the room is created. Start a new room for each game.</p>
       </section>
@@ -37,10 +37,10 @@
       <div class="live-layout">
         <div class="stage-panel">
           <div class="live-topline"><span class="connection-badge" id="live-connection" role="status">Connected</span><span class="room-badge">ROOM <b id="live-code"></b></span></div>
-          <h2 class="live-title" id="live-title">Ready when you are</h2>
+          <div class="live-performance"><div class="live-copy"><h2 class="live-title" id="live-title">Ready when you are</h2>
           <span class="live-phase" id="live-phase"></span>
           <p class="live-summary" id="live-summary"></p>
-          <div class="live-timer" id="live-timer" aria-label="Time remaining" hidden></div>
+          <div class="live-timer" id="live-timer" aria-label="Time remaining" hidden></div></div><div class="live-actor" data-dessie-actor data-face="left" aria-hidden="true"><svg class="host" xmlns="http://www.w3.org/2000/svg"></svg><img class="spr" src="../quizshow/host/main.webp" alt=""></div></div>
           <div class="score-grid" id="live-scores" aria-label="Scores"></div>
           <p class="private-note">Private clues, cards and roles stay on the players' devices.</p>
         </div>

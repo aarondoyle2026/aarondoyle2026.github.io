@@ -9,7 +9,7 @@
     document.querySelectorAll("a[data-game]").forEach(function (link) { link.href = DessieGames.route(link.getAttribute("data-game"), mode, app); });
   }
   device.onclick = function () { choose("device"); }; tv.onclick = function () { choose("tv"); };
-  if (app) { device.hidden = true; tv.setAttribute("data-remote-default", ""); document.getElementById("tv-help-link").href += "&app=1"; }
+  if (app) { device.hidden = true; tv.setAttribute("data-remote-default", ""); document.getElementById("tv-help-link").href += "&app=1"; var preview = document.getElementById("host-preview-link"); if (preview) { preview.href += "?app=1"; } }
   choose(mode);
   if (window.DessieHost) { DessieHost.event({ game: "hub", type: "intro", key: "hub:welcome" }); }
 }());

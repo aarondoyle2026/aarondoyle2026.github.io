@@ -21,10 +21,18 @@ The TV companion subscribes to an existing `hb_rooms` row without adding a playe
 
 All games use the recorded voice manifest in `/quizshow/voice/`. Ed's catalog contains the original 117 Hit the Buzzer lines plus 64 shared-menu/game cues. Run `node quizshow/voice/build.js` to publish a complete imported cache; future new recordings require the existing ElevenLabs API secret. The Actions job uses `quizshow/voice/config.json` for its voice/model so an older repository variable cannot switch the published voice back. Existing recordings are reused by their content/voice/model hash. Unavailable clips fall back to device speech.
 
+## Animated host
+
+`/games/dessie/preview.html` demonstrates the entrance, speech, rules, time-up and winner reactions without creating a game room. The menu and TV companion mount the same illustrated actor at `[data-dessie-actor]` stages.
+
+`quizshow/dessie2d.js` articulates the existing art with a continuous Canvas 2D mesh: head, free hand and microphone move around independent joints, with short blends between body poses. The shared host passes only public phase cues and actual speech playback state. Hit the Buzzer supplies the current voice clip's amplitude for mouth intensity. Mouth shapes are speech-timed rather than phoneme matched.
+
+Animation pauses off screen and on hidden pages, cleans up when a stage is removed, and uses a static illustration when reduced motion is requested. Timed guessing still cancels narration and hides the shared host. No new recordings are needed for movement changes.
+
 ## Checks
 
 ```sh
-node --test quizshow/voice/*.test.js games/dessie/*.test.js
+node --test quizshow/voice/*.test.js games/dessie/*.test.js quizshow/dessie2d.test.js
 ```
 
 The tests cover private-data projection, phase hooks, fresh room entry, voice cancellation/fallback, room subscription cleanup and version ordering, routes and remote navigation.

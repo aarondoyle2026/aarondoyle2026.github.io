@@ -13,3 +13,15 @@
 @media(max-width:740px){.night-hero{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.hero-copy{min-width:0}h1{font-size:clamp(32px,8.5vw,46px);letter-spacing:-1.3px}.hero-art{overflow:visible;margin-right:-10px}.hero-art img{width:180px;height:300px;bottom:15px}.hero-orbit{width:150px;height:150px;top:100px}.host-sticker{width:55px;height:55px;font-size:8px;top:190px;right:0}.hero-copy>p{max-width:215px}.hero-art small{right:0;bottom:18px}}
 
 @media(min-width:1500px){.game-copy h3{font-size:28px}.game-copy p{font-size:14px}.game-tag{font-size:10px}.game-bottom{font-size:11px}.game-box{min-height:345px}.tv-setup .step-heading{font-size:28px}.tv-setup .setup-panel>p{font-size:16px}.tv-setup .setup-detail{font-size:14px!important}.tv-setup .qr-link{width:250px;height:250px}.tv-setup .qr-link img,.tv-setup .qr-link canvas{width:220px!important;height:220px!important}.keypad button{font-size:20px;min-height:48px}.keypad .key-wide{font-size:15px}.status-message{font-size:15px}.tv-host-slot .dessie-host{font-size:16px}.live-layout{grid-template-columns:1fr 280px}.live-phone-panel .qr-link{width:230px;height:230px}.live-phone-panel .qr-link img,.live-phone-panel .qr-link canvas{width:206px!important;height:206px!important}.live-phone-panel p,.live-phone-panel .phone-link{font-size:14px}.score-card strong{font-size:25px}.score-card span{font-size:40px}}
+
+/* The actor owns its limb/head motion; each stage supplies a stable space. */
+[data-dessie-actor]{position:relative;pointer-events:none;isolation:isolate}
+[data-dessie-actor] svg.host{display:none}
+[data-dessie-actor] .spr,[data-dessie-actor] canvas.dessie-actor{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.hero-art .hero-actor{position:absolute;left:50%;bottom:-24px;width:340px;height:460px;transform:translateX(-50%);filter:drop-shadow(0 15px 25px #0e072946)}
+.hero-art .hero-actor img.spr{left:0;bottom:0;transform:none;width:100%;height:100%;filter:none}
+.setup-performance{display:flex;justify-content:center;align-items:flex-end;gap:12px;margin:10px 0 15px}.setup-performance .qr-link{margin:12px 0 0}.setup-actor{width:126px;height:171px;flex:none}
+.live-performance{display:flex;gap:22px;align-items:center}.live-copy{flex:1;min-width:0}.live-actor{width:172px;height:233px;flex:none}
+@media(max-width:1050px){.hero-art .hero-actor{width:314px;height:425px}.setup-actor{width:105px;height:142px}.setup-performance{gap:5px}.live-actor{width:132px;height:179px}.live-performance{gap:10px}}
+@media(max-width:740px){.hero-art .hero-actor{width:180px;height:244px;bottom:15px}.setup-actor{width:90px;height:122px}.setup-performance .qr-link{width:176px;height:176px}.setup-performance .qr-link img,.setup-performance .qr-link canvas{width:146px!important;height:146px!important}.live-actor{width:90px;height:122px}.live-performance{align-items:flex-start}.live-actor{margin-top:15px}}
+.hero-preview-link{display:inline-block;margin-top:12px;color:var(--yellow);font-size:11px;text-underline-offset:4px}
