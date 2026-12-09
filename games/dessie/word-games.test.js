@@ -73,8 +73,8 @@ test('both adapters support browser registration and safe empty state', () => {
 test('host script loads before inline game logic and every inline script parses', () => {
   for (const slug of ['thirty', 'forehead']) {
     const source = html(slug);
-    assert.ok(source.indexOf('src="dessie/host.js"') > source.indexOf('<body>'));
-    assert.ok(source.indexOf('src="dessie/host.js"') < source.indexOf('/* ===== Games Press online layer'));
+    assert.ok(source.indexOf('src="dessie/host.js') > source.indexOf('<body>'));
+    assert.ok(source.indexOf('src="dessie/host.js') < source.indexOf('/* ===== Games Press online layer'));
     assert.match(source, new RegExp('data-dessie-game="' + slug + '"'));
     const scripts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)];
     for (const script of scripts) if (script[1].trim()) new vm.Script(script[1]);
