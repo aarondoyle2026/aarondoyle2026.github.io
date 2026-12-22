@@ -395,12 +395,18 @@
   if ($("netRetry")) { $("netRetry").onclick = retryConnection; }
   function newRoom() {
     var old = S;
-    S = { v: 2, code: newCode(), ph: "lobby", len: "std", players: [], ri: -1, qn: 0, qcount: 0, seq: 0, ans: {}, msg: "" };
+    S = { v: 2, tvContentRevision: "tv-comedy-3", code: newCode(), ph: "lobby", len: "std", players: [], ri: -1, qn: 0, qcount: 0, seq: 0, ans: {}, msg: "" };
     if (old && old.len) { S.len = old.len; }
     openRoom(S.code); sync();
     say(rnd(LINES.open) + " " + rnd(LINES.lobby), "smug");
   }
   function resume() {
+    // A previous studio can still hold one retired TV question in its saved snapshot.
+    if (S.q && ["friends", "bbt", "simpsons"].indexOf(S.q.deck) >= 0 && S.tvContentRevision !== "tv-comedy-3") {
+      S.q = null; S.res = null; S.ans = {};
+      if (S.ph === "q" || S.ph === "rev") { S.ph = "intro"; }
+    }
+    S.tvContentRevision = "tv-comedy-3";
     openRoom(S.code);
     if (S.ph === "lobby") { sync(); say("Welcome back! Phones should reconnect by themselves."); return; }
     if (S.ph === "over") { sync(); return; }

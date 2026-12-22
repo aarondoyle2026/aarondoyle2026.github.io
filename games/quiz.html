@@ -183,10 +183,10 @@ body.has-video .btilt{transform:rotateX(18deg)}
 </style>
 </head>
 <body>
-<script src="data/tv-simpsons.js?v=tv-comedy-2"></script>
-<script src="data/tv-friends.js?v=tv-comedy-2"></script>
-<script src="data/tv-big-bang.js?v=tv-comedy-2"></script>
-<script src="dessie/quiz.js?v=tv-comedy-2"></script>
+<script src="data/tv-simpsons.js?v=tv-comedy-3"></script>
+<script src="data/tv-friends.js?v=tv-comedy-3"></script>
+<script src="data/tv-big-bang.js?v=tv-comedy-3"></script>
+<script src="dessie/quiz.js?v=tv-comedy-3"></script>
 <script src="dessie/host.js?v=seanie-1" data-dessie-game="quiz"></script>
 
 
@@ -4658,6 +4658,13 @@ DECKS.forEach(d=>{d.q=d.q.concat(XQ[d.id]||[]);d.h=d.h.concat(XH[d.id]||[])});
 /* The three TV comedy decks come only from games/data/tv-*.js: their 400 questions per show replace the
    retired legacy rows. If a data script fails to load, the deck is withdrawn rather than falling back. */
 const TV_COMEDY_IDS=["simpsons","friends","bbt"];
+const TV_QUIZ_REVISION="tv-comedy-3";
+function tvQuizGameIsCurrent(game){
+  if(!game)return false;
+  const selected=Array.isArray(game.decks)?game.decks:[], queued=Array.isArray(game.qs)?game.qs:[];
+  const themed=selected.some(id=>TV_COMEDY_IDS.includes(id))||TV_COMEDY_IDS.includes(game.cur&&game.cur.deck)||queued.some(q=>TV_COMEDY_IDS.includes(q&&q.deck));
+  return selected.every(id=>DECKS.some(d=>d.id===id))&&(!themed||game.tvQuizRevision===TV_QUIZ_REVISION);
+}
 function tvQuestionKey(row){return String(row).split("|")[0].normalize("NFKC").toLowerCase().replace(/[‘’]/g,"'").replace(/[^a-z0-9']/g,"")}
 TV_COMEDY_IDS.forEach(id=>{
   const pack=window.SeanieTVPacks&&window.SeanieTVPacks[id];
@@ -4694,7 +4701,8 @@ const showBack=/github\.io$/.test(location.hostname)||location.protocol==="file:
 let cfg=Object.assign({teams:[{name:"",char:"wizard"},{name:"",char:"robot"}],decks:PRESETS["Classic six"].slice(),mode:"mc",timer:0,level:"mixed",game:"wheel",len:"standard",rounds:3,theme:"deck"},store.get("cfg",{}));
 if(![3,5,10].includes(cfg.rounds)||cfg.rv!==2){cfg.rounds=10;cfg.rv=2}
 cfg.decks=cfg.decks.filter(deckById);
-let G=store.get("game",null), err="", tick=null, spinning=false, rolling=false, animRoll=0, lastPos={};
+let G=store.get("game",null);if(!tvQuizGameIsCurrent(G))G=null;
+let err="", tick=null, spinning=false, rolling=false, animRoll=0, lastPos={};
 const GAMES={wheel:"Spin the wheel",board:"Board race",score:"Keep score",pub:"Pub quiz"};
 const PUB_R=5, PUB_Q=10;
 const BOARD_LEN={short:12,standard:18,long:24};
@@ -4755,11 +4763,13 @@ function renderSetup(){
   $("start").onclick=startGame;
 }
 function startGame(){
+  cfg.decks=cfg.decks.filter(deckById);
+  if(!cfg.decks.length){err="Choose an available deck to start.";return renderSetup()}
   const names=cfg.teams.map((t,i)=>t.name.trim()||`${NAMES[i]} team`);
   if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){err="Two teams have the same name.";return renderSetup()}
   err=""; beep(1,.01);
   const game=cfg.game||"wheel";
-  G={dessieStarted:Date.now(),teams:cfg.teams.map((t,i)=>({name:names[i],char:t.char,color:COLORS[i],wedges:[],right:0,asked:0,pos:0,score:0})),decks:cfg.decks.slice(),mode:cfg.mode,timer:cfg.timer,level:cfg.level||"mixed",
+  G={tvQuizRevision:TV_QUIZ_REVISION,dessieStarted:Date.now(),teams:cfg.teams.map((t,i)=>({name:names[i],char:t.char,color:COLORS[i],wedges:[],right:0,asked:0,pos:0,score:0})),decks:cfg.decks.slice(),mode:cfg.mode,timer:cfg.timer,level:cfg.level||"mixed",
      game,turn:0,used:{},phase:"spin",cur:null,rot:0,streak:0,roll:null,target:null,nRounds:cfg.rounds||10,rounds:(cfg.rounds||10)*PER_ROUND,roundNo:1,theme:"deck"};
   if(game==="pub"){G.nRounds=PUB_R;G.needTopic=true;G.qs=[];G.qi=-1;G.marks={};G.sheet={}}
   if(game==="score"){G.needTopic=G.theme!=="mix";G.roundDeck=null}
@@ -5178,12 +5188,19 @@ async function oJoin(code,name){ room=new Online.Room("quiz"); await room.join(c
   if(!room.me()&&name)await room.update(s=>{s.players=s.players||[];if(s.players.some(p=>p.id===Online.myId))return false;s.players.push({id:Online.myId,name,team:teamFor(s)})});
   Online.setHash(room.code); oOn(room.state,null,true) }
 function oLeave(){ if(room){ if(room.state.phase==="lobby"&&room.me())room.update(s=>{s.players=s.players.filter(p=>p.id!==Online.myId)}); room.leave() }
-  room=null; ON=false; editing=false; document.body.classList.remove("quiz-answer-phone"); G=store.get("game",null); cfg=Object.assign(cfg,store.get("cfg",{})); Online.setHash(""); renderSetup() }
+  room=null; ON=false; editing=false; document.body.classList.remove("quiz-answer-phone"); G=store.get("game",null);if(!tvQuizGameIsCurrent(G))G=null; cfg=Object.assign(cfg,store.get("cfg",{})); Online.setHash(""); renderSetup() }
 function oOn(s,old,remote){ if(!ON||!room)return;
   if(s.phase==="lobby"){ G=null; if(!editing)renderLobby(); return }
+  if(!tvQuizGameIsCurrent(s.g)){renderQuizRefresh();return}
   if(!remote&&old&&old.phase==="game")return;   // our own move, already drawn
   if(G&&s.g&&s.g.game==="pub"&&G.game==="pub"&&(s.g.seq||0)===(G.seq||0)){pubBadges();return}  // only answer sheets changed
   editing=false; G=clone(s.g); render() }
+function renderQuizRefresh(){
+  clearInterval(tick);G=null;document.body.classList.remove("quiz-answer-phone");
+  app.innerHTML=`<div class="wrap">${obar()}<div class="panel"><h1>Start a fresh quiz</h1><p>The TV packs have been replaced. Start a fresh quiz to play the new questions.</p>${room.isHost()?'<button class="go" id="freshQuiz">Back to the lobby</button>':'<p class="onote">Waiting for the host to start a fresh quiz…</p>'}</div></div>`;
+  oWireBar();
+  if($("freshQuiz"))$("freshQuiz").onclick=()=>room.update(s=>{s.phase="lobby";s.g=null;s.cfg.decks=s.cfg.decks.filter(deckById);if(!s.cfg.decks.length)s.cfg.decks=PRESETS["Classic six"].slice()});
+}
 function renderLobby(){
   clearInterval(tick); document.body.classList.toggle("quiz-answer-phone",sharedQuizScreen()); const s=room.state, me=oMe(), host=room.isHost(), c=s.cfg;
   app.innerHTML=`<div class="wrap">${obar()}
@@ -5192,7 +5209,7 @@ function renderLobby(){
     <div class="panel"><span class="label">Teams</span>
       ${c.teams.map((t,i)=>{const ps=s.players.filter(p=>p.team===i),mine=me&&me.team===i;return `<button class="oteam" data-t="${i}" style="--pc:${COLORS[i]}" aria-pressed="${mine}"><span class="av">${chSVG(t.char)}</span><span><b>${esc(t.name||NAMES[i]+" team")}</b><small>${ps.length?ps.map(p=>esc(p.name)).join(", "):"Nobody yet"}</small></span><em>${mine?"Your team":"Join"}</em></button>`}).join("")}
     </div>
-    <div class="panel"><span class="label">Game · ${GAMES[c.game||"wheel"]}${c.game==="board"?` · ${BOARD_LEN[c.len]||30} squares`:c.game==="score"?` · ${c.rounds||10} rounds of 5`:c.game==="pub"?" · 5 rounds of 10":""}</span><p style="margin:0;color:var(--muted)">${c.decks.map(id=>esc(deckById(id).name)).join(" · ")}</p>
+    <div class="panel"><span class="label">Game · ${GAMES[c.game||"wheel"]}${c.game==="board"?` · ${BOARD_LEN[c.len]||30} squares`:c.game==="score"?` · ${c.rounds||10} rounds of 5`:c.game==="pub"?" · 5 rounds of 10":""}</span><p style="margin:0;color:var(--muted)">${c.decks.filter(deckById).map(id=>esc(deckById(id).name)).join(" · ")}</p>
       <p style="margin:0;color:var(--muted)">${c.mode==="mc"?"Four options":"Open answer, the other teams check it"} · ${({easy:"Easier",mixed:"Mixed",hard:"Harder"})[c.level||"mixed"]} · ${c.timer?c.timer+"s per question":"No time limit"}</p>
       ${host?'<button class="alt" id="oedit">Change teams or decks</button>':""}</div>
     ${host?`<button class="go" id="ostart">Start the quiz</button>`:`<p class="onote">Waiting for the host to start…</p>`}

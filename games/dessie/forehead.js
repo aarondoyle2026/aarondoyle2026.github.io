@@ -8,6 +8,9 @@
   function name(value, fallback) { return typeof value === "string" && value ? value.slice(0, 80) : fallback; }
   return function (state) {
     state = state || {};
+    if (state.phase !== "lobby" && ["mix", "simpsons", "friends", "bbt"].indexOf(state.pack) >= 0 && state.tvContentRevision !== "tv-comedy-3") {
+      return { phase: "lobby", title: "Forehead Frenzy", summary: "The TV packs have been replaced. Ask the host to start a fresh game.", players: [], timed: false, cue: "lobby", key: "forehead:refresh:tv-comedy-3" };
+    }
     var raw = Array.isArray(state.players) ? state.players : [];
     var players = raw.slice(0, 40).map(function (player, index) { return { name: name(player.name, "Player " + (index + 1)), score: number(player.score, 0) }; });
     var guesser = number(state.guesser, 0), player = players[guesser];

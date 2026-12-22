@@ -82,3 +82,20 @@ test('shows do not share a card, so the TV Comedy Night mix has no repeats', () 
   const all = files.flatMap(file => pack(file).clues.map(norm));
   assert.equal(new Set(all).size, all.length);
 });
+
+test('all 400 questions and cards match the editable plain-text sources', () => {
+  const sourceDir=path.join(__dirname,'../data/tv-src');
+  for(const [index,file]of files.entries()){
+    const id=ids[index],data=pack(file),source={easy:[],hard:[],terms:[]};
+    for(const name of fs.readdirSync(sourceDir).filter(name=>name.startsWith(id+'_'))){
+      const lines=fs.readFileSync(path.join(sourceDir,name),'utf8').split(/\r?\n/).filter(Boolean);
+      if(/^\w+_t\d+\.txt$/.test(name))source.terms.push(...lines);
+      else if(/^\w+_(?:q\d+|p8)\.txt$/.test(name))for(const line of lines){const split=line.indexOf('|'),tier=line.slice(0,split);assert.ok(tier==='e'||tier==='h',name);source[tier==='e'?'easy':'hard'].push(line.slice(split+1));}
+    }
+    assert.equal(source.easy.length+source.hard.length,400,id+' source questions');
+    assert.equal(source.terms.length,400,id+' source cards');
+    assert.deepEqual(new Set(source.easy),new Set(data.quiz.easy),id+' standard source parity');
+    assert.deepEqual(new Set(source.hard),new Set(data.quiz.hard),id+' hard source parity');
+    for(const field of ['clues','heads'])assert.deepEqual(new Set(source.terms),new Set(data[field]),id+' '+field+' source parity');
+  }
+});

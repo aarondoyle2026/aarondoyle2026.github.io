@@ -27,12 +27,25 @@
   }
   return function (state) {
     var room = object(state), game = object(room.g || room), config = object(room.cfg);
+    var selected = Array.isArray(game.decks) ? game.decks : Array.isArray(config.decks) ? config.decks : [];
+    if (room.phase !== "lobby" && selected.some(function (id) { return ["simpsons", "friends", "bbt"].indexOf(id) >= 0; }) && game.tvQuizRevision !== "tv-comedy-3") {
+      return { phase: "lobby", title: "The Big Night Quiz", summary: "The TV packs have been replaced. Ask the host to start a fresh quiz.", players: [], timed: false, cue: "lobby", key: "quiz:refresh:tv-comedy-3" };
+    }
     var allowed = ["lobby", "spin", "question", "result", "roundEnd", "pubq", "pubBreak", "mark", "over"];
     var phase = room.phase === "lobby" || !state ? "lobby" : allowed.indexOf(game.phase) >= 0 ? game.phase : "lobby";
     var modes = ["wheel", "board", "score", "pub"], mode = modes.indexOf(game.game) >= 0 ? game.game : modes.indexOf(config.game) >= 0 ? config.game : "wheel";
     var teams = Array.isArray(game.teams) ? game.teams : config.teams, players = rows(teams, mode);
     var turn = count(game.turn), current = object(Array.isArray(teams) ? teams[turn] : null), name = text(current.name);
     var cur = currentQuestion(game, mode, phase), revealed = !!cur && (phase === "result" || phase === "mark" || mode !== "pub" && game.mode === "open" && cur.shown === true);
+    if (room.phase !== "lobby" && cur && ["simpsons", "friends", "bbt"].indexOf(text(cur.deck)) >= 0 && game.tvQuizRevision !== "tv-comedy-3") {
+      return { phase: "lobby", title: "The Big Night Quiz", summary: "The TV packs have been replaced. Ask the host to start a fresh quiz.", players: [], timed: false, cue: "lobby", key: "quiz:refresh:tv-comedy-3" };
+    }
+    if (phase === "mark" && mode === "pub" && game.tvQuizRevision !== "tv-comedy-3") {
+      var roundQuestions = Array.isArray(game.qs) ? game.qs.filter(function (question) { return count(object(question).r) === Math.max(1, count(game.roundNo)); }) : [];
+      if (roundQuestions.some(function (question) { return ["simpsons", "friends", "bbt"].indexOf(text(object(question).deck)) >= 0; })) {
+        return { phase: "lobby", title: "The Big Night Quiz", summary: "The TV packs have been replaced. Ask the host to start a fresh quiz.", players: [], timed: false, cue: "lobby", key: "quiz:refresh:tv-comedy-3" };
+      }
+    }
     var summary, cue = "ready", timed = phase === "question" && !revealed && (number(game.timer) || 0) > 0;
     var metric = mode === "wheel" ? "Slices won are shown below." : mode === "board" ? "Board squares are shown below." : "Team points are shown below.";
     if (phase === "lobby") { summary = "Join a team on your phone. The questions and scores appear here."; cue = "lobby"; }

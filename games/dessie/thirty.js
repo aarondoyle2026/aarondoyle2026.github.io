@@ -38,6 +38,9 @@
   return function (state) {
     state = state || {};
     var g = state.g || {}, cfg = g.cfg || state.cfg || {}, teams = Array.isArray(g.teams) ? g.teams : (Array.isArray(cfg.teams) ? cfg.teams : []);
+    if (state.phase === "game" && Array.isArray(cfg.decks) && cfg.decks.some(function (id) { return ["simpsons", "friends", "bbt"].indexOf(id) >= 0; }) && g.tvContentRevision !== "tv-comedy-3") {
+      return { phase: "lobby", title: "Thirty Seconds Flat", summary: "The TV packs have been replaced. Ask the host to start a fresh game.", players: [], timed: false, cue: "lobby", key: "thirty:refresh:tv-comedy-3" };
+    }
     teams = teams.slice(0, 6).map(function (team) { return team && typeof team === "object" && !Array.isArray(team) ? team : {}; });
     var players = teams.map(function (team, index) { return { name: name(team.name, "Team " + (index + 1)), score: number(team.pos, 0) }; });
     var turn = number(g.turn, 0), current = players[turn], live = g.live, active = state.phase === "game";

@@ -37,7 +37,7 @@ test('Thirty TV projections never inspect private cards or word history in any p
 test('Forehead TV never inspects the word deck, current index or result word list', () => {
   for (const phase of ['lobby', 'ready', 'play', 'done']) {
     const state = forbidden({ phase, round: 3, guesser: 1, time: 60, ends: 120000, dessieStarted: 123,
-      players: [{ name: 'Aaron', score: 7 }, { name: 'Ciara', score: 4 }] }, ['deck', 'i', 'log', 'pack']);
+      players: [{ name: 'Aaron', score: 7 }, { name: 'Ciara', score: 4 }], pack: 'animals' }, ['deck', 'i', 'log']);
     const view = forehead(state);
     assert.deepEqual(view.players, [{ name: 'Aaron', score: 7 }, { name: 'Ciara', score: 4 }]);
     assert.equal(view.timed, phase === 'play');

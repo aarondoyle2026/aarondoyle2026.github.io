@@ -65,3 +65,7 @@ The show material lives only in `games/data/tv-*.js` and **replaces** the older 
 Hit the Buzzer (`/quizshow/`) uses the same quiz rows: `quizshow/index.html` loads the three data files before `questions.js`, which fills its `friends` and `bbt` decks and adds `simpsons` after them (400 questions each). Its retired show questions are removed; a missing data file withdraws that deck.
 
 Correct answers remain private until their normal game reveal; word cards stay on their players' phones.
+
+The reviewed content revision is `tv-comedy-3`. Saved TV quizzes, Thirty Seconds games and Forehead TV/Mixed Bag rounds from older revisions show a fresh-game notice rather than restoring retired questions or card queues. The host can return the same room and players to its lobby. Unrelated saved games continue as before. Hit the Buzzer clears an older saved TV question before resuming the studio.
+
+Headless laptop-and-phone gameplay and saved-room recovery run in `tests/e2e/` on pushes and pull requests. The browser checks use a simulated Supabase relay; they do not prove a real four-location camera call.
