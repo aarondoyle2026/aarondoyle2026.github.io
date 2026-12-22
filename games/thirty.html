@@ -575,9 +575,9 @@ injectCSS();
 })();
 
 </script>
-<script src="data/tv-simpsons.js?v=tv-comedy-2"></script>
-<script src="data/tv-friends.js?v=tv-comedy-2"></script>
-<script src="data/tv-big-bang.js?v=tv-comedy-2"></script>
+<script src="data/tv-simpsons.js?v=tv-comedy-3"></script>
+<script src="data/tv-friends.js?v=tv-comedy-3"></script>
+<script src="data/tv-big-bang.js?v=tv-comedy-3"></script>
 <script>
 const P = [
  {id:"movies",name:"Movies",g:"▶",c:"#ffd23f",w:["Titanic","Jaws","Toy Story","The Lion King","Jurassic Park","Star Wars","Home Alone","Frozen","Shrek","The Godfather","Grease","Rocky","Ghostbusters","Back to the Future","The Matrix","Finding Nemo","Mrs Doubtfire","Top Gun","Gladiator","Harry Potter","The Wizard of Oz","E.T.","Mamma Mia","Dirty Dancing","Forrest Gump","Braveheart","Love Actually","Elf","The Exorcist","Up","Barbie","Oppenheimer","Avatar","Jumanji","Paddington","The Shining","Cars","Rambo","Inception","Ratatouille","The Commitments","Michael Collins","The Banshees of Inisherin","Mean Girls","Pulp Fiction"]},
@@ -680,6 +680,12 @@ const TW={"actions": ["Brushing your hair", "Putting on make-up", "Shaving", "Ta
 /* The three TV comedy packs come only from games/data/tv-*.js: their 400 cards per show replace the retired
    legacy cards. If a data script fails to load, the pack is withdrawn rather than falling back. */
 const TV_COMEDY_IDS=["simpsons","friends","bbt"];
+const TV_CONTENT_REVISION="tv-comedy-3";
+function tvThirtyGameIsCurrent(game){
+  if(!game)return false;
+  const selected=game.cfg&&Array.isArray(game.cfg.decks)?game.cfg.decks:[];
+  return selected.every(id=>P.some(p=>p.id===id))&&(!selected.some(id=>TV_COMEDY_IDS.includes(id))||game.tvContentRevision===TV_CONTENT_REVISION);
+}
 TV_COMEDY_IDS.forEach(id=>{
   const data=window.SeanieTVPacks&&window.SeanieTVPacks[id];
   let pack=P.find(p=>p.id===id);
@@ -778,19 +784,20 @@ function renderDecks(){
 }
 function initSetup(){seg("timeSeg","time");seg("goalSeg","goal");seg("modeSeg","mode");
   sw("dieSw","die");sw("spSw","special");sw("stealSw","steal");sw("sndSw","snd");
-  modeNote();renderTeams();renderDecks(); const s=store.get("game",null); $("resumeBtn").hidden=!(s&&!s.over); show("setup");
+  modeNote();renderTeams();renderDecks(); const s=store.get("game",null); $("resumeBtn").hidden=!(tvThirtyGameIsCurrent(s)&&!s.over); show("setup");
   dessieThirty("intro","setup");}
 $("startGame").onclick=()=>{
+  cfg.decks=cfg.decks.filter(id=>P.some(p=>p.id===id));
   if(cfg.decks.length===0){$("setupErr").textContent="Turn on at least one deck, or tap a preset.";return}
   $("setupErr").textContent=""; beep(1,.01);
-  G={cfg:{time:cfg.time,goal:cfg.goal,mode:cfg.mode,die:cfg.die,special:cfg.special,steal:cfg.steal,decks:cfg.decks.slice()},
+  G={tvContentRevision:TV_CONTENT_REVISION,cfg:{time:cfg.time,goal:cfg.goal,mode:cfg.mode,die:cfg.die,special:cfg.special,steal:cfg.steal,decks:cfg.decks.slice()},
      teams:cfg.teams.map((t,i)=>({name:(t.name||"").trim()||DEF_NAMES[i],color:TEAM_COLORS[i],players:(t.players||"").split(",").map(s=>s.trim()).filter(Boolean),
        pi:0,pos:0,turns:0,got:0,stole:0,clean:0,effect:null,char:CHARS[t.char]?t.char:DEF_CHARS[i%6]})),
       turn:0,used:[],over:false,roll:null,log:[],hist:[],pstats:{},dessieStarted:Date.now()};
   dessieThirty("rules",G.dessieStarted+":rules");
   G.specials=makeSpecials(G.cfg.goal); disp={}; saveGame(); toBoard();
 };
-$("resumeBtn").onclick=()=>{G=store.get("game",null); if(G){G.roll=null;disp={};toBoard()}};
+$("resumeBtn").onclick=()=>{G=store.get("game",null); if(tvThirtyGameIsCurrent(G)){G.roll=null;disp={};toBoard()}else{G=null;initSetup()}};
 function saveGame(){store.set("game",G)}
 function makeSpecials(goal){
   const s={}; const kinds=["double","lightning","free"]; let k=0;
@@ -1194,6 +1201,7 @@ async function oJoin(code,name){ room=new Online.Room("thirty"); await room.join
 function oLeave(){ if(room){ if(room.state.phase==="lobby"&&room.me())room.update(s=>{s.players=s.players.filter(p=>p.id!==Online.myId)}); room.leave() }
   room=null; ON=false; editing=false; clearInterval(oTick); G=null; disp={}; cfg=Object.assign(cfg,store.get("cfg",{})); Online.setHash(""); overlay(null); initSetup() }
 function oOn(s,old,remote){ if(!ON||!room)return;
+  if(s.phase==="game"&&!tvThirtyGameIsCurrent(s.g)){renderThirtyRefresh();return}
   if(s.phase==="game"&&s.g&&(!old||old.phase!=="game"||!old.g||old.g.dessieStarted!==s.g.dessieStarted))dessieThirty("rules",s.g.dessieStarted+":rules");
   if(s.phase==="game"&&s.g&&!s.g.live&&old&&old.g&&old.g.live)dessieThirty("result",String(s.g.dessieStarted)+":result:"+old.g.live.ends);
   if(s.phase==="game"&&s.g&&!s.g.live&&old&&old.g&&s.g.turn!==old.g.turn)dessieThirty("turn",dessieThirtyTurn(s.g)+":board");
@@ -1201,11 +1209,17 @@ function oOn(s,old,remote){ if(!ON||!room)return;
   if(!remote&&old&&old.phase==="game")return;
   if(animating){oQueued=true;return}
   oApply() }
-function oApply(){ const s=room.state; if(!s.g)return; const fresh=!G||$("board").hidden||G.turn!==s.g.turn||G.teams.some((t,i)=>t.pos!==s.g.teams[i].pos)||!!G.live!==!!s.g.live;
+function oApply(){ const s=room.state; if(!s.g)return; if(!tvThirtyGameIsCurrent(s.g)){renderThirtyRefresh();return} const fresh=!G||$("board").hidden||G.turn!==s.g.turn||G.teams.some((t,i)=>t.pos!==s.g.teams[i].pos)||!!G.live!==!!s.g.live;
   G=clone(s.g); G.hist=[]; editing=false;
   if(G.over){ overlay(null); const gl=G.cfg.goal, w=G.teams.filter(x=>x.pos>=gl).sort((a,b)=>b.pos-a.pos)[0]; return showWin(w||G.teams.slice().sort((a,b)=>b.pos-a.pos)[0],!w) }
   if(G.live){ if(fresh)toBoard(); oCard(); return }
   overlay(null); clearInterval(oTick); toBoard() }
+function renderThirtyRefresh(){
+  clearInterval(timer);clearInterval(oTick);overlay(null);G=null;editing=false;show("olobby");
+  $("olwrap").innerHTML=`<div class="panel"><h1>Start a fresh game</h1><p>The TV packs have been replaced. Start a fresh game to play the new cards.</p>${room.isHost()?'<button class="go" id="freshThirty">Back to the lobby</button>':'<p>Waiting for the host to start a fresh game…</p>'}</div>`;
+  oFillBar();
+  if($("freshThirty"))$("freshThirty").onclick=()=>room.update(s=>{s.phase="lobby";s.g=null;s.cfg.decks=s.cfg.decks.filter(id=>P.some(p=>p.id===id))});
+}
 function renderLobby(){
   clearInterval(oTick); overlay(null); const s=room.state, m=oMe(), host=room.isHost(), c=s.cfg;
   show("olobby");

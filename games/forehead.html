@@ -437,9 +437,9 @@ injectCSS();
 })();
 
 </script>
-<script src="data/tv-simpsons.js?v=tv-comedy-2"></script>
-<script src="data/tv-friends.js?v=tv-comedy-2"></script>
-<script src="data/tv-big-bang.js?v=tv-comedy-2"></script>
+<script src="data/tv-simpsons.js?v=tv-comedy-3"></script>
+<script src="data/tv-friends.js?v=tv-comedy-3"></script>
+<script src="data/tv-big-bang.js?v=tv-comedy-3"></script>
 <script>
 const P = [
  {id:"movies",name:"Movies",g:"▶",c:"#ffd23f",w:["Titanic","Jaws","Toy Story","The Lion King","Jurassic Park","Star Wars","Home Alone","Frozen","Shrek","The Godfather","Grease","Rocky","Ghostbusters","Back to the Future","The Matrix","Finding Nemo","Mrs Doubtfire","Top Gun","Gladiator","Harry Potter","The Wizard of Oz","E.T.","Mamma Mia","Dirty Dancing","Forrest Gump","Braveheart","Love Actually","Elf","The Exorcist","Up","Barbie","Oppenheimer","Avatar","Jumanji","Paddington","The Shining","Cars","Rambo","Inception","Ratatouille","The Commitments","Michael Collins","The Banshees of Inisherin","Mean Girls","Pulp Fiction"]},
@@ -541,6 +541,10 @@ const TW={"actions": ["Brushing your hair", "Putting on make-up", "Shaving", "Ta
 /* The three TV comedy packs come only from games/data/tv-*.js: their 400 cards per show replace the retired
    legacy cards. If a data script fails to load, the pack is withdrawn rather than falling back. */
 const TV_COMEDY_IDS=["simpsons","friends","bbt"];
+const TV_CONTENT_REVISION="tv-comedy-3";
+function tvForeheadGameIsCurrent(state){
+  return !state||state.phase==="lobby"||((state.pack!=="mix"&&!TV_COMEDY_IDS.includes(state.pack))||(P.some(p=>p.id===state.pack)&&state.tvContentRevision===TV_CONTENT_REVISION));
+}
 TV_COMEDY_IDS.forEach(id=>{
   const data=window.SeanieTVPacks&&window.SeanieTVPacks[id];
   let pack=P.find(p=>p.id===id);
@@ -712,15 +716,21 @@ const esc=Online.esc;
 let room=null, otick=null;
 const oP=(s,id)=>(s.players||[]).find(p=>p.id===id);
 const packOf=id=>P.find(p=>p.id===id)||P[0];
-function oDeck(s){const p=packOf(s.pack);s.deck=shuffle(p.w.slice()).slice(0,150);s.i=0}
+function oDeck(s){const p=packOf(s.pack);s.tvContentRevision=TV_CONTENT_REVISION;s.deck=shuffle(p.w.slice()).slice(0,150);s.i=0}
 function oOnlineBox(){$("onlineBox").innerHTML=`<div class="panel">${Online.joinPanelHTML({title:"Play online · the guesser sees nothing, everyone else sees the card"})}</div>`;Online.wireJoinPanel({onCreate:oCreate,onJoin:oJoin})}
 async function oCreate(name){room=new Online.Room("forehead");room.on(oRender);await room.create({phase:"lobby",players:[],pack:"mix",time:60,round:0});await room.addMe(name,{score:0});Online.setHash(room.code)}
 async function oJoin(code,name){room=new Online.Room("forehead");room.on(oRender);await room.join(code);if(!room.me()&&name)await room.addMe(name,{score:0});Online.setHash(room.code);oRender()}
 function oLeave(){if(room){if(room.state&&room.state.phase==="lobby"&&room.me())room.update(s=>{s.players=s.players.filter(p=>p.id!==Online.myId)});room.leave()}room=null;clearInterval(otick);Online.setHash("");$("oscreen").hidden=true;$("home").hidden=false;oOnlineBox()}
 function oMark(i,ok){ok?(beep(660,.1),setTimeout(()=>beep(990,.15),90)):beep(220,.25,"sawtooth");try{navigator.vibrate&&navigator.vibrate(ok?40:[20,40,20])}catch(e){}
   room.update(s=>{if(s.phase!=="play"||s.i!==i)return false;s.log.push({w:s.deck[i],ok});s.i++;if(s.i>=s.deck.length){s.deck=shuffle(packOf(s.pack).w.slice()).slice(0,150);s.i=0}})}
+function renderForeheadRefresh(){
+  $("home").hidden=true;$("oscreen").hidden=false;
+  $("owrap").innerHTML=`<div class="panel"><h1>Start a fresh game</h1><p>The TV packs have been replaced. Start a fresh game to play the new cards.</p>${room.isHost()?'<button class="go" id="freshForehead">Back to the lobby</button>':'<p>Waiting for the host to start a fresh game…</p>'}</div>`;
+  if($("freshForehead"))$("freshForehead").onclick=()=>room.update(s=>{s.phase="lobby";s.deck=[];s.i=0;s.log=[];if(!P.some(p=>p.id===s.pack))s.pack="mix"});
+}
 function oRender(){
   if(!room||!room.state)return; clearInterval(otick);
+  if(!tvForeheadGameIsCurrent(room.state)){renderForeheadRefresh();return}
   const s=room.state, me=room.me(), host=room.isHost(), pk=packOf(s.pack), g=s.players[s.guesser], amG=me&&g&&g.id===me.id;
   const cue=s.phase==="play"?"turn":s.phase==="done"?"result":s.phase==="ready"?"ready":"lobby";
   dessieForehead(cue,[s.dessieStarted||"room",s.round||0,s.guesser||0,s.phase,s.phase==="play"||s.phase==="done"?s.ends||0:""].join(":"),{},s.phase==="play");
