@@ -25,9 +25,9 @@ test('every Harbour phase projects public positions, ownership and dice without 
     const view = project(state(phase));
     assert.equal(view.board.kind, 'harbour'); assert.equal(view.board.spaces.length, 32);
     assert.deepEqual(view.board.players, [{ name: 'Mara', color: '#e4776b', position: 8, out: false }, { name: 'Theo', color: '#5ba3d9', position: 31, out: true }]);
-    assert.deepEqual(view.board.dice, [2, 6]); assert.equal(view.board.turn, 0); assert.equal(view.board.msg, 'Mara landed on Shenick Island.');
-    assert.deepEqual(view.board.spaces[1], { index: 1, name: 'Martello Tower', label: 'Martello Tower', type: 'prop', color: '#8a5a3c', price: 60, owner: 0, houses: 3, mortgaged: false });
-    assert.equal(view.board.spaces[21].owner, 1); assert.equal(view.board.spaces[21].mortgaged, true);
+    assert.deepEqual(view.board.dice, phase === 'lobby' ? [null, null] : [2, 6]); assert.equal(view.board.turn, phase === 'lobby' ? -1 : 0); assert.equal(view.board.msg, phase === 'lobby' ? view.summary : 'Mara landed on Shenick Island.');
+    assert.deepEqual(view.board.spaces[1], { index: 1, name: 'Martello Tower', label: 'Martello Tower', type: 'prop', color: '#8a5a3c', price: 60, owner: phase === 'lobby' ? null : 0, houses: phase === 'lobby' ? 0 : 3, mortgaged: false });
+    assert.equal(view.board.spaces[21].owner, phase === 'lobby' ? null : 1); assert.equal(view.board.spaces[21].mortgaged, phase !== 'lobby');
     assert.deepEqual(Object.keys(view.board).sort(), ['dice', 'kind', 'msg', 'players', 'spaces', 'turn']);
   }
 });
@@ -87,4 +87,24 @@ test('rendering includes all properties, correct owner colors and token position
   assert.ok(all.some(node => node.textContent === raw.msg)); assert.ok(all.some(node => node.textContent.startsWith(raw.players[0].name)));
   assert.equal(all.some(node => node.tagName === 'script' || node.tagName === 'img'), false);
   assert.equal(boards.render({ board: { kind: 'private' } }, document()), null);
+});
+
+
+test('a laptop lobby waits for phone players and does not invent an active turn', () => {
+  const raw={phase:'lobby',players:[{name:'Ad',color:'#e4776b'}]};
+  const before=JSON.stringify(raw),view=project(raw),output=boards.render(view,document()),all=nodes(output);
+  assert.match(view.summary,/Waiting for another player/);
+  assert.match(view.summary,/laptop only shows the board/);
+  assert.equal(view.board.turn,-1);assert.deepEqual(view.board.dice,[null,null]);
+  assert.ok(all.some(node=>node.textContent==='Waiting for another player…'));
+  assert.ok(!all.some(node=>/Ad's turn/.test(node.textContent)));
+  assert.ok(!all.some(node=>/hb-stage-active/.test(node.attrs.class||'')));
+  assert.equal(JSON.stringify(raw),before);
+  raw.players.push({name:'Niamh'});
+  const ready=project(raw),readyNodes=nodes(boards.render(ready,document()));
+  assert.match(ready.summary,/2 players joined/);assert.match(ready.summary,/host can start/);
+  assert.ok(readyNodes.some(node=>node.textContent==='Ready to start'));
+  assert.equal(ready.board.turn,-1);
+  raw.phase='roll';raw.turn=0;
+  assert.equal(project(raw).board.turn,0);
 });

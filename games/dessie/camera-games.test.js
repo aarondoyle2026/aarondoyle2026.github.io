@@ -50,9 +50,10 @@ test('leaving a phone room clears its state without needing a camera SDK', () =>
     assert.equal(room.code, null); assert.equal(room.state, null); assert.equal(room.ver, 0);
   }
   const source = html('harbour'), block = source.match(/function leaveRoom\(\)\{[\s\S]*?\n\}/);
-  let stopped = 0;
+  let stopped = 0, syncStopped = 0;
   const context = { window: { Online: {} }, Online: { Video: { on: false, pending: true, stop() { stopped++; } } },
-    chan: null, SB: null, G: null, store: { set() {} }, history: { replaceState() {} }, location: { pathname: '/games/harbour.html' }, renderSetup() {} };
+    chan: null, SB: null, G: null, stopHarbourSync(endSession) { assert.equal(endSession, true); syncStopped++; }, store: { set() {} }, history: { replaceState() {} }, location: { pathname: '/games/harbour.html' }, renderSetup() {} };
   vm.createContext(context); vm.runInContext(block[0], context); context.leaveRoom();
   assert.equal(stopped, 1, 'Harbour custom room cleanup also cancels pending capture');
+  assert.equal(syncStopped, 1, 'Harbour also closes its game synchronization session');
 });

@@ -46,12 +46,12 @@
   ];
   function bounded(value, max) { return Math.min(max, count(value)); }
   function color(value, fallback) { return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback; }
-  function board(game, all, turn) {
+  function board(game, all, turn, phase, summary) {
     var players = all.slice(0, 8).map(function (raw, index) {
       var player = object(raw);
       return { name: text(player.name) || "Player " + (index + 1), color: color(player.color, COLORS[index % COLORS.length]), position: bounded(player.pos, 31), out: player.out === true };
     });
-    var own = object(game.own), dice = Array.isArray(game.dice) ? game.dice.slice(0, 2) : [];
+    var own = phase === "lobby" ? {} : object(game.own), dice = phase === "lobby" ? [] : Array.isArray(game.dice) ? game.dice.slice(0, 2) : [];
     return {
       kind: "harbour",
       spaces: SPACES.map(function (space, index) {
@@ -62,8 +62,8 @@
       }),
       players: players,
       dice: [0, 1].map(function (index) { var value = number(dice[index]); return value !== null && value % 1 === 0 && value >= 1 && value <= 6 ? value : null; }),
-      turn: turn < players.length ? turn : -1,
-      msg: typeof game.msg === "string" ? game.msg.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 360) : ""
+      turn: phase !== "lobby" && turn < players.length ? turn : -1,
+      msg: phase === "lobby" ? summary : typeof game.msg === "string" ? game.msg.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 360) : ""
     };
   }
   return function (state) {
@@ -72,7 +72,7 @@
     var all = Array.isArray(game.players) ? game.players : [], turn = count(game.turn), name = text(object(all[turn]).name);
     var players = all.filter(function (player) { return text(object(player).name); }).map(function (player) { return { name: text(player.name), score: number(player.cash) }; });
     var summary, cue;
-    if (phase === "lobby") { summary = "Join the room and choose the game settings on your devices."; cue = "lobby"; }
+    if (phase === "lobby") { summary = players.length < 2 ? "Waiting for another player. Each player joins on a phone; this laptop only shows the board." : players.length + " players joined. The host can start the game on their phone."; cue = "lobby"; }
     else if (phase === "over") { summary = "The game has ended. Cash is shown below; view full property totals on your devices."; cue = "winner"; }
     else {
       var action = phase === "buy" ? "is deciding whether to buy" : phase === "debt" ? "is managing a debt" : phase === "end" ? "has finished this move" : "is ready to roll";
@@ -80,7 +80,7 @@
       cue = phase === "end" ? "result" : "turn";
     }
     return {
-      phase: phase, title: "Harbour Barons", summary: summary, players: players, timed: false, cue: cue, board: board(game, all, turn),
+      phase: phase, title: "Harbour Barons", summary: summary, players: players, timed: false, cue: cue, board: board(game, all, turn, phase, summary),
       key: ["harbour", count(game.dessieStarted), phase, turn, count(game.rollSeq), phase === "lobby" ? players.length : ""].join(":")
     };
   };

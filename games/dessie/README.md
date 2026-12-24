@@ -69,3 +69,5 @@ Correct answers remain private until their normal game reveal; word cards stay o
 The reviewed content revision is `tv-comedy-3`. Saved TV quizzes, Thirty Seconds games and Forehead TV/Mixed Bag rounds from older revisions show a fresh-game notice rather than restoring retired questions or card queues. The host can return the same room and players to its lobby. Unrelated saved games continue as before. Hit the Buzzer clears an older saved TV question before resuming the studio.
 
 Headless laptop-and-phone gameplay and saved-room recovery run in `tests/e2e/` on pushes and pull requests. The browser checks use a simulated Supabase relay; they do not prove a real four-location camera call.
+
+Harbour Barons needs at least two players on phones. Laptop locations only display the shared board and never occupy a player place. Before the host starts, the board shows a waiting/ready lobby without an active turn or dice. Harbour’s custom room engine retries conflicting joins from the latest roster and refreshes after missed realtime updates or returning to the foreground.
