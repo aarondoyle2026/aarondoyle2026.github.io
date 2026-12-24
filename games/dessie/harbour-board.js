@@ -75,7 +75,7 @@
       if (pipMap[value]) { pipMap[value].forEach(function (pip) { add(die, "circle", { cx: x + 19 + (pip % 3) * 19, cy: 444 + Math.floor(pip / 3) * 19, r: 5.5 }); }); }
       else { add(die, "text", { x: x + 38, y: 475 }, "—"); }
     });
-    add(center, "text", { x: 450, y: 553, class: "hb-stage-turn", fill: turn ? color(turn.color, "#f4ead6") : "#f4ead6" }, turn ? turn.name + "'s turn" : "Welcome to the harbour");
+    add(center, "text", { x: 450, y: 553, class: "hb-stage-turn", fill: turn ? color(turn.color, "#f4ead6") : "#f4ead6" }, view.phase === "lobby" ? (players.length < 2 ? "Waiting for another player…" : "Ready to start") : turn ? turn.name + "'s turn" : "Welcome to the harbour");
     lines(board.msg || view.summary, 43, 3).forEach(function (line, index) { add(center, "text", { x: 450, y: 590 + index * 26, class: "hb-stage-prompt" }, line); });
     players.forEach(function (player, index) {
       var legendX = 200 + (index % 3) * 185, legendY = 715 + Math.floor(index / 3) * 29;

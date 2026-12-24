@@ -227,7 +227,7 @@ h1 span{color:var(--x-gold)}
 </style>
 </head>
 <body>
-<script src="dessie/harbour.js"></script>
+<script src="dessie/harbour.js?v=harbour-lobby-1"></script>
 <script src="dessie/host.js?v=seanie-1" data-dessie-game="harbour"></script>
 
 
@@ -914,6 +914,7 @@ function renderOver(){
 const ONLINE=window.HB_ONLINE||null;
 const onlineReady=()=>!!(ONLINE&&ONLINE.url&&ONLINE.key);
 let SB=null, chan=null, diceFx=false, animating=false;
+let hbEpoch=0, hbSession=0, hbPoll=null, hbRetry=null, hbRead=null;
 let myId=store.get("me",null); if(!myId){myId=Math.random().toString(36).slice(2,10)+Date.now().toString(36);store.set("me",myId)}
 let ocfg=Object.assign({name:"",char:"pirate"},store.get("ocfg",{}));
 const myTurn=()=>!G||!G.online||(G.players[G.turn]&&G.players[G.turn].id===myId);
@@ -944,46 +945,99 @@ function wireOnlinePanel(){
   if(/^#[A-Za-z]{5}$/.test(location.hash))$("ocode").scrollIntoView({block:"center"});
 }
 async function createRoom(){
-  await loadSB(); const A="ABCDEFGHJKLMNPQRSTUVWXYZ";
+  await loadSB(); stopHarbourSync(true); const epoch=hbEpoch, A="ABCDEFGHJKLMNPQRSTUVWXYZ";
   for(let t=0;t<5;t++){
     let code="";for(let i=0;i<5;i++)code+=A[Math.floor(Math.random()*A.length)];
-    const st={online:true,code,phase:"lobby",host:myId,ver:1,cash:cfg.cash,fp:cfg.freeParking,players:[{id:myId,name:ocfg.name.trim(),char:ocfg.char,color:COLORS[0]}]};
+    const st={game:"harbour",online:true,code,phase:"lobby",host:myId,ver:1,cash:cfg.cash,fp:cfg.freeParking,players:[{id:myId,name:ocfg.name.trim(),char:ocfg.char,color:COLORS[0]}]};
     const {error}=await SB.from("hb_rooms").insert({code,state:st,ver:1});
+    if(epoch!==hbEpoch)return;
     if(!error){G=st;store.set("game",G);subscribe();try{history.replaceState(null,"","#"+code)}catch(e){}beep(880,.15,"triangle");return render()}
   }
   throw new Error("Couldn't create a room. Check your connection and try again.");
 }
 async function joinRoom(code,fresh){
-  await loadSB();
-  const {data,error}=await SB.from("hb_rooms").select("state,ver").eq("code",code).maybeSingle();
-  if(error)throw new Error("Couldn't reach the online service.");
-  if(!data)throw new Error("There's no room with that code.");
-  G=data.state; G.ver=data.ver; disp=null; store.set("game",G); subscribe(); try{history.replaceState(null,"","#"+code)}catch(e){}
-  if(fresh&&meIdx()<0){
-    if(G.phase!=="lobby"){toast("That game has started. You're watching.");return render()}
-    if(G.players.length>=6){toast("That room is full. You're watching.");return render()}
-    let name=ocfg.name.trim(); const names=G.players.map(q=>q.name.toLowerCase()); let k=2; while(names.includes(name.toLowerCase()))name=ocfg.name.trim()+" "+k++;
-    const used=G.players.map(q=>q.char); const ch=used.includes(ocfg.char)?Object.keys(CHARS).find(c=>!used.includes(c)):ocfg.char;
-    G.players.push({id:myId,name,char:ch,color:COLORS[G.players.length]}); save();
+  await loadSB();await pushing;stopHarbourSync(true);const epoch=hbEpoch;
+  code=String(code||"").trim().toUpperCase();
+  if(!/^[A-Z]{5}$/.test(code))throw new Error("Room codes are 5 letters.");
+  for(let tries=0;tries<5;tries++){
+    const {data,error}=await SB.from("hb_rooms").select("state,ver").eq("code",code).maybeSingle();
+    if(epoch!==hbEpoch)return;
+    if(error)throw new Error("Couldn't reach the online service.");
+    if(!data)throw new Error("There's no room with that code.");
+    if(!harbourState(data.state,code))throw new Error("That code belongs to a different game.");
+    const next=JSON.parse(JSON.stringify(data.state));next.ver=data.ver;next.code=code;
+    let note="";
+    if(fresh&&!next.players.some(p=>p.id===myId)){
+      if(next.phase!=="lobby")note="That game has started. You're watching.";
+      else if(next.players.length>=6)note="That room is full. You're watching.";
+      else{
+        const base=ocfg.name.trim()||"Player", names=next.players.map(q=>q.name.toLowerCase());
+        let name=base,k=2;while(names.includes(name.toLowerCase()))name=base+" "+k++;
+        const used=next.players.map(q=>q.char), ch=CHARS[ocfg.char]&&!used.includes(ocfg.char)?ocfg.char:Object.keys(CHARS).find(c=>!used.includes(c));
+        next.players.push({id:myId,name,char:ch,color:COLORS[next.players.length]});next.ver=data.ver+1;
+        let result;try{result=await SB.from("hb_rooms").update({state:next,ver:next.ver,updated_at:new Date().toISOString()}).eq("code",code).eq("ver",data.ver).select("ver")}catch(e){result={error:e}}
+        if(epoch!==hbEpoch)return;
+        // A retry starts from the newest roster. A lost response is safe: the ID check above makes joining idempotent.
+        if(result.error||!result.data||!result.data.length)continue;
+      }
+    }
+    G=next;disp=null;store.set("game",G);subscribe();try{history.replaceState(null,"","#"+code)}catch(e){}
+    if(note)toast(note);return render();
   }
-  render();
+  throw new Error("Couldn't join while the room was changing. Please try Join room again.");
 }
-function subscribe(){
-  if(chan){SB.removeChannel(chan);chan=null}
-  chan=SB.channel("hb_"+G.code).on("postgres_changes",{event:"UPDATE",schema:"public",table:"hb_rooms",filter:"code=eq."+G.code},pl=>{const st=pl.new.state;st.ver=pl.new.ver;if(!G||st.ver<=(G.ver||0))return;applyRemote(st)}).subscribe();
+function harbourState(state,code){return !!(state&&state.online===true&&(!state.game||state.game==="harbour")&&Array.isArray(state.players)&&typeof state.phase==="string"&&(!state.code||state.code===code))}
+function stopHarbourSync(endSession=false){
+  hbEpoch++;if(endSession)hbSession++;if(hbPoll!==null){clearInterval(hbPoll);hbPoll=null}if(hbRetry!==null){clearTimeout(hbRetry);hbRetry=null}hbRead=null;
+  if(chan&&SB){SB.removeChannel(chan);chan=null}
+}
+function subscribe(forceRefresh=false){
+  stopHarbourSync();if(!G||!G.online||!SB)return;
+  const code=G.code,epoch=hbEpoch,current=()=>epoch===hbEpoch&&G&&G.online&&G.code===code;
+  chan=SB.channel("hb_"+code+"_"+epoch).on("postgres_changes",{event:"UPDATE",schema:"public",table:"hb_rooms",filter:"code=eq."+code},pl=>{
+    if(!current()||!pl.new||!harbourState(pl.new.state,code)||pl.new.ver<=(G.ver||0))return;
+    const st=JSON.parse(JSON.stringify(pl.new.state));st.ver=pl.new.ver;st.code=code;applyRemote(st);
+  }).subscribe(status=>{
+    if(!current())return;
+    if(status==="SUBSCRIBED"){if(hbRetry!==null){clearTimeout(hbRetry);hbRetry=null}resync(null,forceRefresh,code,epoch)}
+    else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+      resync(null,false,code,epoch);
+      if(hbRetry===null)hbRetry=setTimeout(()=>{hbRetry=null;if(current())subscribe()},3000);
+    }
+  });
+  hbPoll=setInterval(()=>{if(current()&&!document.hidden)resync(null,false,code,epoch)},5000);
 }
 let pushing=Promise.resolve();
 function commitOnline(){
-  const prev=G.ver||0; G.ver=prev+1; const snap=JSON.parse(JSON.stringify(G)); store.set("game",snap);
-  pushing=pushing.then(()=>SB.from("hb_rooms").update({state:snap,ver:snap.ver,updated_at:new Date().toISOString()}).eq("code",snap.code).eq("ver",prev).select("ver"))
-    .then(r=>{if(r.error||!r.data||!r.data.length)return resync("Someone else moved first. Showing the latest board.")})
-    .catch(()=>toast("Connection problem. Your last move may not have saved."));
+  const prev=G.ver||0,session=hbSession; G.ver=prev+1; const snap=JSON.parse(JSON.stringify(G)); store.set("game",snap);
+  const current=()=>session===hbSession&&G&&G.online&&G.code===snap.code;
+  pushing=pushing.then(()=>current()?SB.from("hb_rooms").update({state:snap,ver:snap.ver,updated_at:new Date().toISOString()}).eq("code",snap.code).eq("ver",prev).select("ver"):null)
+    .then(r=>{if(current()&&r&&(r.error||!r.data||!r.data.length))return resync("Someone else moved first. Showing the latest board.",true,snap.code,hbEpoch)})
+    .catch(()=>{if(current()){toast("Connection problem. Your last move may not have saved.");return resync(null,true,snap.code,hbEpoch)}});
   return pushing;
 }
-async function resync(msg){
-  const {data}=await SB.from("hb_rooms").select("state,ver").eq("code",G.code).maybeSingle();
-  if(data){G=data.state;G.ver=data.ver;store.set("game",G);disp=null;if(msg)toast(msg);render()}
+async function resync(msg,force=false,requestedCode,requestedEpoch){
+  if(!G||!G.online||!SB)return;
+  const code=requestedCode||G.code,epoch=requestedEpoch===undefined?hbEpoch:requestedEpoch;
+  const current=()=>epoch===hbEpoch&&G&&G.online&&G.code===code;
+  if(!current())return;
+  if(!force&&hbRead&&hbRead.code===code&&hbRead.epoch===epoch)return hbRead.promise;
+  const read={code,epoch,promise:null};
+  read.promise=(async()=>{
+    try{
+      const {data,error}=await SB.from("hb_rooms").select("state,ver").eq("code",code).maybeSingle();
+      if(!current()||error||!data||!harbourState(data.state,code))return;
+      if(force||data.ver>(G.ver||0)){const st=JSON.parse(JSON.stringify(data.state));st.ver=data.ver;st.code=code;if(force)disp=null;if(msg)toast(msg);applyRemote(st)}
+    }catch(e){if(current()&&msg)toast("Couldn't refresh the room. Check your connection.")}
+    finally{if(hbRead===read)hbRead=null}
+  })();hbRead=read;return read.promise;
 }
+function refreshHarbour(){if(G&&G.online&&SB)resync()}
+addEventListener("focus",refreshHarbour);
+addEventListener("online",refreshHarbour);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshHarbour()});
+addEventListener("pagehide",()=>stopHarbourSync(true));
+addEventListener("pageshow",e=>{if(e.persisted&&G&&G.online&&SB)subscribe(true)});
 function applyRemote(st){
   const old=G; G=st; store.set("game",G);
   if(old&&st.rollSeq&&st.rollSeq!==old.rollSeq)diceFx=true;
@@ -1009,17 +1063,17 @@ async function animateRemote(){
 }
 function hbVideo(){ if(!window.Online||!G||!G.code)return; const mi=meIdx(); Online.wireVideoButton({code:G.code},()=>mi>=0?G.players[mi].name:"Guest") }
 function renderLobby(){
-  const host=G.host===myId, link=location.origin+location.pathname+"#"+G.code, mi=meIdx();
+  const host=G.host===myId, link=location.origin+location.pathname+"?dessie=1&quiet=1&v=harbour-lobby-1#"+G.code, mi=meIdx();
   app.innerHTML=`<div class="wrap">
     <header><h1>Harbour Barons<span>Online room</span></h1></header>
     <div class="panel" style="align-items:center;text-align:center"><span class="label">Room code</span><div class="code">${esc(G.code)}</div>
-      <p style="margin:0;color:var(--muted)">Friends open this game and join with the code, or send them the link.</p>
+      <p style="margin:0;color:var(--muted)">Everyone joins this same room on their own phone using the code or link below. At least two players must join on phones. The laptop shows the board and does not take a player place.</p>
       <div class="share" style="width:100%"><input id="link" readonly value="${esc(link)}" aria-label="Room link"><button id="copy">Copy</button></div></div>
     <div class="panel"><span class="label">Players · ${G.players.length} of 6</span>
       ${G.players.map((q,i)=>`<div class="lobbyp" style="--pc:${q.color}"><span class="mini">${chSVG(q.char)}</span><span style="color:${q.color}">${esc(q.name)}</span><span style="margin-left:auto;color:var(--muted);font-size:13px">${q.id===G.host?"Host":""}${q.id===myId?" · you":""}</span></div>`).join("")}</div>
     ${host?`<div class="panel"><span class="label">Starting money</span><div class="seg" id="lcash">${[1000,1500,2000].map(v=>`<button data-v="${v}" aria-pressed="${G.cash===v}">${eur(v)}</button>`).join("")}</div>
       <div class="row" style="align-items:center"><span style="flex:3">Ice cream jackpot</span><div class="seg" id="lfp" style="flex:1;min-width:120px"><button data-v="1" aria-pressed="${!!G.fp}">On</button><button data-v="0" aria-pressed="${!G.fp}">Off</button></div></div></div>
-      <button class="go" id="lstart" ${G.players.length<2?"disabled":""}>${G.players.length<2?"Waiting for players to join…":"Start the game"}</button>`
+      <button class="go" id="lstart" ${G.players.length<2?"disabled":""}>${G.players.length<2?"Waiting for another player…":"Start the game"}</button>`
       :`<p class="wait">${mi>=0?"Waiting for the host to start…":"You're watching this room."}</p>`}
     ${window.Online?Online.videoButtonHTML():""}
     <button class="alt" id="leave">Leave room</button>
@@ -1030,6 +1084,7 @@ function renderLobby(){
     app.querySelectorAll("#lcash button").forEach(b=>b.onclick=()=>{G.cash=+b.dataset.v;save();render()});
     app.querySelectorAll("#lfp button").forEach(b=>b.onclick=()=>{G.fp=b.dataset.v==="1";save();render()});
     $("lstart").onclick=()=>{
+      if(G.phase!=="lobby"||G.host!==myId||G.players.length<2)return render();
       G.players=G.players.map(q=>Object.assign(q,{cash:G.cash,pos:0,jail:0,free:0,out:false}));
       Object.assign(G,{dessieStarted:Date.now(),rollSeq:0,phase:"roll",own:{},turn:0,dice:[3,4],dbl:0,msg:`${G.players[0].name} to roll first.`,tide:shuffle(TIDE.map((_,i)=>i)),town:shuffle(TOWN.map((_,i)=>i)),pot:0,log:[],over:false,debt:null,offer:null,card:null});
       disp=null; beep(1,.01); save(); render();
@@ -1038,9 +1093,25 @@ function renderLobby(){
 }
 function leaveRoom(){
   try{window.Online&&Online.Video&&Online.Video.stop()}catch(e){}
-  if(chan&&SB){SB.removeChannel(chan);chan=null}
-  if(G&&G.online&&G.phase==="lobby"&&meIdx()>=0&&G.host!==myId){G.players=G.players.filter(q=>q.id!==myId);G.players.forEach((q,i)=>q.color=COLORS[i]);save()}
+  const departure=G&&G.online&&G.phase==="lobby"&&meIdx()>=0&&G.host!==myId?{code:G.code,id:myId}:null;
+  stopHarbourSync(true);
+  if(departure)pushing=pushing.then(()=>leaveHarbourLobby(departure.code,departure.id));
   G=null; store.set("game",null); try{history.replaceState(null,"",location.pathname)}catch(e){} renderSetup();
+}
+async function leaveHarbourLobby(code,id){
+  // This explicit departure may finish after the page has returned to setup. It never writes into G.
+  for(let tries=0;tries<5;tries++){
+    try{
+      const {data,error}=await SB.from("hb_rooms").select("state,ver").eq("code",code).maybeSingle();
+      if(error)continue;
+      if(!data||!harbourState(data.state,code)||data.state.phase!=="lobby"||data.state.host===id)return false;
+      if(!data.state.players.some(p=>p.id===id))return true;
+      const next=JSON.parse(JSON.stringify(data.state));next.players=next.players.filter(p=>p.id!==id);next.players.forEach((p,i)=>p.color=COLORS[i]);next.ver=data.ver+1;
+      const result=await SB.from("hb_rooms").update({state:next,ver:next.ver,updated_at:new Date().toISOString()}).eq("code",code).eq("ver",data.ver).select("ver");
+      if(!result.error&&result.data&&result.data.length)return true;
+    }catch(e){}
+  }
+  return false;
 }
 function offerHTML(forMe){
   const o=G.offer, F=G.players[o.from], T=G.players[o.to];

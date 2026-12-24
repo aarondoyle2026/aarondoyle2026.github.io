@@ -8,7 +8,7 @@
   var start = document.getElementById("start-location-camera"), input = document.getElementById("location-name"), message = document.getElementById("camera-message");
   document.title = game.name + " · Linked laptops"; document.getElementById("location-title").textContent = game.name;
   var initial = location.hash.slice(1).toUpperCase(), valid = /^[A-Z]{5}$/.test(initial);
-  frame.src = "tv.html?game=" + slug + "&embed=1&location=1&v=tv-comedy-3" + (valid ? "#" + initial : "");
+  frame.src = "tv.html?game=" + slug + "&embed=1&location=1&v=harbour-lobby-1" + (valid ? "#" + initial : "");
   try { input.value = sessionStorage.getItem("dessie_location_name") || ""; } catch (e) {}
   function say(text, error) { message.textContent = text; message.setAttribute("data-error", String(!!error)); }
   function setRoom(code) {
@@ -23,7 +23,7 @@
     }
     document.body.setAttribute("data-location-connected", String(!!room));
     document.getElementById("location-share").hidden = !room;
-    document.getElementById("location-status").textContent = room ? "Room " + room + " · Questions and scores here. Players answer on phones." : "Create a room on your phone, then type its code on the stage.";
+    document.getElementById("location-status").textContent = room ? "Room " + room + (slug === "harbour" ? " · The board is here. Each player joins on a phone." : " · Questions and scores here. Players answer on phones.") : "Create a room on your phone, then type its code on the stage.";
     if (room) {
       var link = new URL(location.href); link.hash = room;
       document.getElementById("location-link").value = link.href; history.replaceState(null, "", "#" + room);
